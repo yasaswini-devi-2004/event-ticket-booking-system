@@ -1,3 +1,4 @@
+// Sends credentialed API requests with JSON handling and CSRF headers.
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
 
@@ -47,6 +48,7 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    // Echo the readable CSRF cookie in a header for requests using ambient auth cookies.
     const csrfToken = getCookie('csrf_token');
     if (csrfToken) {
       headers.set('X-CSRF-Token', csrfToken);

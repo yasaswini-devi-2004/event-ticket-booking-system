@@ -1,3 +1,4 @@
+// Renders the login form with client-side validation and submission feedback.
 import { useState } from 'react';
 
 const initialCredentials = {

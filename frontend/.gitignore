@@ -1,3 +1,4 @@
+# Excludes frontend dependencies, build output, local files, and editor state.
 # Logs
 logs
 *.log

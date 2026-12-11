@@ -1,3 +1,4 @@
+// Renders the registration form with password checks and submission feedback.
 import { useState } from 'react';
 
 const initialFormData = {

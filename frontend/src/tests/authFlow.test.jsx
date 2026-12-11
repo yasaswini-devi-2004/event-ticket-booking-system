@@ -1,3 +1,4 @@
+// Tests auth API integration, cookie/CSRF requests, redirects, and role-based UI.
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';

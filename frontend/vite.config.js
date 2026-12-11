@@ -1,3 +1,4 @@
+// Configures Vite, the React plugin, and the frontend test environment.
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 

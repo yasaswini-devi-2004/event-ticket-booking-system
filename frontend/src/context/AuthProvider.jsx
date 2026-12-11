@@ -1,3 +1,4 @@
+// Restores the session and exposes login, registration, and logout actions.
 import {
   useCallback,
   useEffect,
@@ -15,6 +16,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let active = true;
 
+    // Ignore session restoration results if the provider unmounts before the request completes.
     authService
       .getCurrentUser()
       .then((currentUser) => {

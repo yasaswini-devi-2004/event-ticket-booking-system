@@ -1,4 +1,6 @@
+/* Styles the full-screen authentication pages and shared UI elements. */
 #root:has(.auth-page) {
+  /* Let auth pages use the full viewport without changing dashboard sizing. */
   width: 100%;
   max-width: none;
   border-inline: 0;

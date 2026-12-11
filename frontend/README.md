@@ -1,3 +1,4 @@
+<!-- Documents frontend setup and its secure authentication integration. -->
 # React + Vite
 
 ## Authentication

@@ -1,3 +1,4 @@
+// Exposes auth context to components and guards against use outside its provider.
 import { useContext } from 'react';
 import AuthContext from './AuthContext.js';
 

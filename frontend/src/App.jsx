@@ -1,3 +1,4 @@
+// Defines application routes, auth pages, and client-side role-specific views.
 import { useState } from 'react';
 import './App.css';
 import {
@@ -17,6 +18,7 @@ import { useAuth } from './context/useAuth.js';
 function ProtectedRoute({ children, requiredRole }) {
   const { user, isLoading, sessionError } = useAuth();
 
+  // These checks protect navigation and UI; API authorization is enforced by the backend.
   if (isLoading) {
     return <p role="status">Checking your session…</p>;
   }

@@ -1,3 +1,4 @@
+// Wraps the authentication API endpoints used by the React auth context.
 import { apiRequest } from './apiClient.js';
 
 export async function register(credentials) {
@@ -20,6 +21,7 @@ export async function getCurrentUser() {
     const result = await apiRequest('/api/auth/me');
     return result.user;
   } catch (error) {
+    // A 401 means no session; other failures must remain visible to the caller.
     if (error.status === 401) {
       return null;
     }
