@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import pool from "../config/db.js";
+import { getCookieValue } from "../security/authCookies.js";
 
 function unauthorized(res) {
   return res.status(401).json({ message: "Unauthorized" });
@@ -7,19 +8,31 @@ function unauthorized(res) {
 
 export default async function authMiddleware(req, res, next) {
   const authorization = req.get("authorization");
-  const match =
-    typeof authorization === "string"
-      ? authorization.match(/^Bearer\s+([^\s]+)$/i)
-      : null;
+  let token;
+  let authMethod;
 
-  if (!match) {
-    return unauthorized(res);
+  if (authorization !== undefined) {
+    const match =
+      typeof authorization === "string"
+        ? authorization.match(/^Bearer\s+([^\s]+)$/i)
+        : null;
+    if (!match) {
+      return unauthorized(res);
+    }
+    token = match[1];
+    authMethod = "bearer";
+  } else {
+    token = getCookieValue(req, "access_token");
+    authMethod = "cookie";
+    if (!token) {
+      return unauthorized(res);
+    }
   }
 
   let decodedToken;
 
   try {
-    decodedToken = jwt.verify(match[1], process.env.JWT_SECRET);
+    decodedToken = jwt.verify(token, process.env.JWT_SECRET);
   } catch {
     return unauthorized(res);
   }
@@ -53,6 +66,7 @@ export default async function authMiddleware(req, res, next) {
     email: user.email,
     role: user.role,
   };
+  req.authMethod = authMethod;
 
   return next();
 }

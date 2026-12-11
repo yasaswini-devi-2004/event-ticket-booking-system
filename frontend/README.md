@@ -1,5 +1,19 @@
 # React + Vite
 
+## Authentication
+
+The frontend talks to the backend using `VITE_API_BASE_URL`. It defaults to
+`http://localhost:3000`; this variable contains only the API address, never a
+JWT secret.
+
+The backend stores the access JWT in an HttpOnly, SameSite=Lax cookie and adds
+the Secure attribute in production. The frontend does not read or persist the
+JWT. It sends requests with browser credentials enabled and mirrors the signed
+CSRF cookie in the `X-CSRF-Token` header for state-changing requests.
+
+For deployments, configure the backend `FRONTEND_ORIGIN` to the exact frontend
+origin and serve the frontend and API over HTTPS.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

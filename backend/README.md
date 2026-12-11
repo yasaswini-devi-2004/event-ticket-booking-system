@@ -47,3 +47,11 @@ database after the users migration.
   booking owner always comes from the authenticated database user. The
   booking transaction locks the event row and checks availability and capacity.
 - Event deletion is soft deletion so existing booking history remains intact.
+
+## Browser authentication cookies
+
+Successful login sets an HttpOnly `access_token` cookie with `SameSite=Lax` and
+the `Secure` attribute in production. A separate signed `csrf_token` cookie is
+readable by the frontend and must be echoed in `X-CSRF-Token` for
+cookie-authenticated state-changing requests. Configure `FRONTEND_ORIGIN` to
+the exact browser origin when it is not `http://localhost:5173`.

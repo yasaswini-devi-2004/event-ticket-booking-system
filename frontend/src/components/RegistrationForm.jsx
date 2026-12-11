@@ -58,34 +58,49 @@ function RegistrationForm({ onRegister }) {
   const [formData, setFormData] = useState(initialFormData);
   const [errors, setErrors] = useState({});
   const [isRegistered, setIsRegistered] = useState(false);
+  const [serverError, setServerError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
     setFormData((currentData) => ({ ...currentData, [name]: value }));
     setIsRegistered(false);
+    setServerError('');
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     const validationErrors = validateForm(formData);
     setErrors(validationErrors);
+    setServerError('');
 
     if (Object.keys(validationErrors).length > 0) {
       setIsRegistered(false);
       return;
     }
 
-    onRegister({
-      name: formData.name.trim(),
-      email: formData.email.trim(),
-      password: formData.password,
-    });
-    setIsRegistered(true);
+    setIsSubmitting(true);
+    try {
+      await onRegister({
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+      });
+      setIsRegistered(true);
+    } catch (error) {
+      setServerError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to register. Please try again.',
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <form noValidate onSubmit={handleSubmit}>
+    <form aria-label="Registration" noValidate onSubmit={handleSubmit}>
       <div>
         <label htmlFor="registration-name">Name</label>
         <input
@@ -175,8 +190,12 @@ function RegistrationForm({ onRegister }) {
         )}
       </div>
 
-      <button type="submit">Register</button>
+      <button disabled={isSubmitting} type="submit">
+        {isSubmitting ? 'Registering…' : 'Register'}
+      </button>
+      {serverError && <p role="alert">{serverError}</p>}
       {isRegistered && <p role="status">Registration successful!</p>}
+      <a href="/login">Login</a>
     </form>
   );
 }

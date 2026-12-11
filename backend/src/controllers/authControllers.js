@@ -6,6 +6,10 @@ import {
   registerUser,
 } from "../services/authService.js";
 import { createAuthToken } from "../services/tokenService.js";
+import {
+  clearAuthCookies,
+  setAuthCookies,
+} from "../security/authCookies.js";
 
 export async function login(req, res) {
   const { data, error } = validateLogin(req.body);
@@ -22,15 +26,24 @@ export async function login(req, res) {
     }
 
     const token = createAuthToken(user);
+    setAuthCookies(res, token);
     return res.status(200).json({
       message: "Login successful",
-      token,
       user,
     });
   } catch (loginError) {
     console.error("User login failed:", loginError);
     return res.status(500).json({ message: "Internal server error" });
   }
+}
+
+export function currentUser(req, res) {
+  return res.status(200).json({ user: req.user });
+}
+
+export function logout(_req, res) {
+  clearAuthCookies(res);
+  return res.status(204).end();
 }
 
 export async function register(req, res) {

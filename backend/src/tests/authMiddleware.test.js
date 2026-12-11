@@ -10,6 +10,7 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import pool from "../config/db.js";
+import authApp from "../app.js";
 import authMiddleware from "../middleware/authMiddleware.js";
 
 vi.mock("../config/db.js", () => ({
@@ -107,7 +108,7 @@ describe("JWT authentication middleware", () => {
       rows: [{ id: 1, email: "test@example.com", role: "USER" }],
     });
 
-    const response = await request(app)
+    const response = await request(createApp())
       .get("/protected")
       .set("Authorization", `Bearer ${createToken()}`);
 
@@ -117,6 +118,48 @@ describe("JWT authentication middleware", () => {
       email: "test@example.com",
       role: "USER",
     });
+  });
+
+  it("authenticates requests using the HttpOnly access cookie", async () => {
+    pool.query.mockResolvedValueOnce({
+      rows: [{ id: 1, email: "test@example.com", role: "USER" }],
+    });
+
+    const response = await request(createApp())
+      .get("/protected")
+      .set("Cookie", `access_token=${createToken()}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.id).toBe(1);
+  });
+
+  it("serves the current user through the session endpoint", async () => {
+    pool.query.mockResolvedValueOnce({
+      rows: [{ id: 1, email: "test@example.com", role: "USER" }],
+    });
+
+    const response = await request(authApp)
+      .get("/api/auth/me")
+      .set("Cookie", `access_token=${createToken()}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.user).toEqual({
+      id: 1,
+      email: "test@example.com",
+      role: "USER",
+    });
+  });
+
+  it("clears authentication cookies on logout", async () => {
+    const response = await request(authApp).post("/api/auth/logout");
+
+    expect(response.status).toBe(204);
+    expect(response.headers["set-cookie"]).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^access_token=;.*Expires=.*HttpOnly/i),
+        expect.stringMatching(/^csrf_token=;.*Expires=/i),
+      ]),
+    );
   });
 
   it("uses the current database role instead of the JWT role", async () => {

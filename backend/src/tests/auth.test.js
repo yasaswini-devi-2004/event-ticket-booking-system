@@ -20,6 +20,13 @@ vi.mock("../config/db.js", () => ({
   },
 }));
 
+function getCookieValue(response, name) {
+  const cookie = response.headers["set-cookie"]?.find((value) =>
+    value.startsWith(`${name}=`),
+  );
+  return cookie?.split(";")[0].slice(name.length + 1);
+}
+
 describe("POST /api/auth/register", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -110,6 +117,23 @@ describe("POST /api/auth/register", () => {
         name: "Test User",
         email: "short@example.com",
         password: "123",
+      });
+
+    expect(response.status).toBe(400);
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an uppercase letter", "password123"],
+    ["a lowercase letter", "PASSWORD123"],
+    ["a number", "PasswordOnly"],
+  ])("rejects a password without %s", async (_requirement, password) => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({
+        name: "Test User",
+        email: "password-policy@example.com",
+        password,
       });
 
     expect(response.status).toBe(400);
@@ -213,7 +237,9 @@ describe("POST /api/auth/login", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.message).toBe("Login successful");
-    expect(response.body.token).toEqual(expect.any(String));
+    expect(response.body).not.toHaveProperty("token");
+    expect(getCookieValue(response, "access_token")).toEqual(expect.any(String));
+    expect(getCookieValue(response, "csrf_token")).toEqual(expect.any(String));
     expect(response.body.user).toEqual({
       id: 1,
       name: "Test User",
@@ -221,6 +247,22 @@ describe("POST /api/auth/login", () => {
       role: "USER",
     });
     expect(response.body.user).not.toHaveProperty("password_hash");
+  });
+
+  it("sets the JWT in an HttpOnly, SameSite cookie", async () => {
+    pool.query.mockResolvedValueOnce({ rows: [user] });
+
+    const response = await request(app)
+      .post("/api/auth/login")
+      .send({ email: user.email, password });
+
+    const accessCookie = response.headers["set-cookie"].find((cookie) =>
+      cookie.startsWith("access_token="),
+    );
+    expect(accessCookie).toMatch(/HttpOnly/i);
+    expect(accessCookie).toMatch(/SameSite=Lax/i);
+    expect(accessCookie).toMatch(/Path=\//i);
+    expect(response.body).not.toHaveProperty("token");
 
     const [query, values] = pool.query.mock.calls[0];
     expect(query).toMatch(/SELECT[\s\S]*FROM users/i);
@@ -238,6 +280,20 @@ describe("POST /api/auth/login", () => {
     expect(response.status).toBe(401);
     expect(response.body.message).toBe("Invalid email or password");
     expect(response.body).not.toHaveProperty("token");
+  });
+
+  it("marks the access cookie Secure in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    pool.query.mockResolvedValueOnce({ rows: [user] });
+
+    const response = await request(app)
+      .post("/api/auth/login")
+      .send({ email: user.email, password });
+
+    const accessCookie = response.headers["set-cookie"].find((cookie) =>
+      cookie.startsWith("access_token="),
+    );
+    expect(accessCookie).toMatch(/Secure/i);
   });
 
   it("rejects a non-existent email with the same generic 401 response", async () => {
@@ -280,7 +336,10 @@ describe("POST /api/auth/login", () => {
       .post("/api/auth/login")
       .send({ email: user.email, password });
 
-    const payload = jwt.verify(response.body.token, "test-only-jwt-secret");
+    const payload = jwt.verify(
+      getCookieValue(response, "access_token"),
+      "test-only-jwt-secret",
+    );
     expect(payload.userId).toBe(user.id);
     expect(payload.role).toBe(user.role);
   });
@@ -293,7 +352,10 @@ describe("POST /api/auth/login", () => {
       .post("/api/auth/login")
       .send({ email: user.email, password });
 
-    const payload = jwt.verify(response.body.token, "test-only-jwt-secret");
+    const payload = jwt.verify(
+      getCookieValue(response, "access_token"),
+      "test-only-jwt-secret",
+    );
     expect(payload.exp - payload.iat).toBe(2 * 60 * 60);
   });
 });
