@@ -2,7 +2,9 @@
 import { normalizeDatabaseId } from "./databaseIdValidation.js";
 
 const EVENT_FIELDS = new Set([
+  "eventCode",
   "title",
+  "category",
   "description",
   "venue",
   "startsAt",
@@ -12,6 +14,14 @@ const EVENT_FIELDS = new Set([
   "isPublished",
   "isAvailable",
 ]);
+const EVENT_CATEGORIES = [
+  "Music",
+  "Comedy",
+  "Sports",
+  "Theatre",
+  "Festival",
+  "Other",
+];
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -48,12 +58,32 @@ export function validateEventInput(body, { partial = false } = {}) {
   const data = {};
   const requiredFields = partial
     ? []
-    : ["title", "venue", "startsAt", "endsAt", "ticketPrice", "capacity"];
+    : [
+        "eventCode",
+        "title",
+        "venue",
+        "category",
+        "startsAt",
+        "endsAt",
+        "ticketPrice",
+        "capacity",
+      ];
 
   for (const field of requiredFields) {
     if (body[field] === undefined || body[field] === null) {
       return { data: null, error: `${field} is required` };
     }
+  }
+
+  if (body.eventCode !== undefined) {
+    if (
+      typeof body.eventCode !== "string" ||
+      !body.eventCode.trim() ||
+      body.eventCode.trim().length > 50
+    ) {
+      return { data: null, error: "eventCode must be 1 to 50 characters" };
+    }
+    data.event_code = body.eventCode.trim().toUpperCase();
   }
 
   if (body.title !== undefined) {
@@ -65,6 +95,19 @@ export function validateEventInput(body, { partial = false } = {}) {
       return { data: null, error: "title must be 1 to 150 characters" };
     }
     data.title = body.title.trim();
+  }
+
+  if (body.category !== undefined) {
+    if (typeof body.category !== "string") {
+      return { data: null, error: "category must be a supported category" };
+    }
+    const category = EVENT_CATEGORIES.find(
+      (value) => value.toLowerCase() === body.category.trim().toLowerCase(),
+    );
+    if (!category) {
+      return { data: null, error: "category must be a supported category" };
+    }
+    data.category = category;
   }
 
   if (body.description !== undefined) {
@@ -99,6 +142,14 @@ export function validateEventInput(body, { partial = false } = {}) {
       }
       data[field === "startsAt" ? "starts_at" : "ends_at"] = parsed.value;
     }
+  }
+
+  if (
+    !partial &&
+    data.starts_at &&
+    new Date(data.starts_at).getTime() <= Date.now()
+  ) {
+    return { data: null, error: "startsAt must be in the future" };
   }
 
   if (

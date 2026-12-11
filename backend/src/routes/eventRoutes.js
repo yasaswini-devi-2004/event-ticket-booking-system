@@ -3,6 +3,7 @@ import { Router } from "express";
 import {
   create,
   getEvent,
+  listAdminEvents,
   listEvents,
   remove,
   setAvailability,
@@ -14,6 +15,7 @@ import csrfProtection from "../middleware/csrfProtection.js";
 
 const router = Router();
 
+router.get("/admin", authMiddleware, authorizeRole("ADMIN"), listAdminEvents);
 router.get("/", listEvents);
 router.get("/:eventId", getEvent);
 router.post(

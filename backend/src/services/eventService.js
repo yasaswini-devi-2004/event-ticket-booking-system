@@ -7,10 +7,14 @@ import {
 } from "./eventErrors.js";
 
 const EVENT_COLUMNS =
-  "id, title, description, venue, starts_at, ends_at, ticket_price, capacity, tickets_sold, is_published, is_available, created_at, updated_at";
+  "id, event_code, title, category, description, venue, starts_at, ends_at, ticket_price, capacity, tickets_sold, is_published, is_available, created_at, updated_at";
+const MANAGEABLE_EVENT_COLUMNS =
+  "id, event_code, title, category, venue, starts_at, ends_at, ticket_price, capacity, tickets_sold, is_published, is_available";
 
 const UPDATE_COLUMNS = {
+  eventCode: "event_code",
   title: "title",
+  category: "category",
   description: "description",
   venue: "venue",
   starts_at: "starts_at",
@@ -31,6 +35,16 @@ export async function listPublishedEvents() {
   return result.rows;
 }
 
+export async function listManageableEvents() {
+  const result = await pool.query(
+    `SELECT ${MANAGEABLE_EVENT_COLUMNS}
+     FROM events
+     WHERE deleted_at IS NULL
+     ORDER BY starts_at ASC, id ASC`,
+  );
+  return result.rows;
+}
+
 export async function getPublishedEvent(eventId) {
   const result = await pool.query(
     `SELECT ${EVENT_COLUMNS}
@@ -47,25 +61,38 @@ export async function getPublishedEvent(eventId) {
 }
 
 export async function createEvent(data) {
-  const result = await pool.query(
-    `INSERT INTO events (
-       title, description, venue, starts_at, ends_at, ticket_price,
-       capacity, is_published, is_available
+  let result;
+  try {
+    result = await pool.query(
+      `INSERT INTO events (
+       event_code, title, category, description, venue, starts_at, ends_at,
+       ticket_price, capacity, is_published, is_available
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      RETURNING ${EVENT_COLUMNS}`,
-    [
-      data.title,
-      data.description,
-      data.venue,
-      data.starts_at,
-      data.ends_at,
-      data.ticket_price,
-      data.capacity,
-      data.is_published,
-      data.is_available,
-    ],
-  );
+      [
+        data.event_code,
+        data.title,
+        data.category,
+        data.description,
+        data.venue,
+        data.starts_at,
+        data.ends_at,
+        data.ticket_price,
+        data.capacity,
+        data.is_published,
+        data.is_available,
+      ],
+    );
+  } catch (error) {
+    if (
+      error.code === "23505" &&
+      error.constraint === "events_event_code_unique"
+    ) {
+      throw new EventConflictError("Event code already exists");
+    }
+    throw error;
+  }
 
   return result.rows[0];
 }
@@ -97,6 +124,12 @@ export async function updateEvent(eventId, data) {
       values,
     );
   } catch (error) {
+    if (
+      error.code === "23505" &&
+      error.constraint === "events_event_code_unique"
+    ) {
+      throw new EventConflictError("Event code already exists");
+    }
     if (error.code === "23514" && error.constraint === "events_dates_order") {
       throw new EventDataConflictError("endsAt must be after startsAt");
     }

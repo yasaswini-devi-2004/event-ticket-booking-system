@@ -8,6 +8,7 @@ import {
   createEvent,
   deleteEvent,
   getPublishedEvent,
+  listManageableEvents,
   listPublishedEvents,
   setEventAvailability,
   updateEvent,
@@ -36,6 +37,15 @@ function handleEventError(res, error) {
 export async function listEvents(_req, res) {
   try {
     const events = await listPublishedEvents();
+    return res.status(200).json({ events });
+  } catch (error) {
+    return handleEventError(res, error);
+  }
+}
+
+export async function listAdminEvents(_req, res) {
+  try {
+    const events = await listManageableEvents();
     return res.status(200).json({ events });
   } catch (error) {
     return handleEventError(res, error);
