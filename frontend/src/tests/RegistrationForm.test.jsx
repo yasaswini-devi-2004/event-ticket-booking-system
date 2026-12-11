@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import RegistrationForm from '../components/RegistrationForm.jsx';
@@ -49,6 +49,76 @@ describe('RegistrationForm', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows password requirements and updates them as the password changes', async () => {
+    const user = userEvent.setup();
+    render(<RegistrationForm onRegister={vi.fn()} />);
+
+    const requirements = screen.getByRole('list', {
+      name: /password requirements/i,
+    });
+    expect(
+      within(requirements).getByText(/8 characters or more/i),
+    ).toHaveAttribute('data-valid', 'false');
+
+    await user.type(screen.getByLabelText('Password'), 'StrongPass1');
+
+    expect(
+      within(requirements).getByText(/8 characters or more/i),
+    ).toHaveAttribute('data-valid', 'true');
+    expect(
+      within(requirements).getByText(/an uppercase letter/i),
+    ).toHaveAttribute('data-valid', 'true');
+    expect(
+      within(requirements).getByText(/a lowercase letter/i),
+    ).toHaveAttribute('data-valid', 'true');
+    expect(
+      within(requirements).getByText(/^a number$/i),
+    ).toHaveAttribute('data-valid', 'true');
+  });
+
+  it('toggles visibility for password and confirmation fields', async () => {
+    const user = userEvent.setup();
+    render(<RegistrationForm onRegister={vi.fn()} />);
+
+    const password = screen.getByLabelText('Password');
+    const confirmation = screen.getByLabelText('Confirm Password');
+
+    await user.click(screen.getByRole('button', { name: /show password/i }));
+    await user.click(
+      screen.getByRole('button', { name: /show confirm password/i }),
+    );
+
+    expect(password).toHaveAttribute('type', 'text');
+    expect(confirmation).toHaveAttribute('type', 'text');
+
+    await user.click(screen.getByRole('button', { name: /hide password/i }));
+    expect(password).toHaveAttribute('type', 'password');
+  });
+
+  it('shows a loading state and server error during registration', async () => {
+    const user = userEvent.setup();
+    let rejectRegistration;
+    const onRegister = vi.fn(
+      () =>
+        new Promise((_, reject) => {
+          rejectRegistration = reject;
+        }),
+    );
+    render(<RegistrationForm onRegister={onRegister} />);
+
+    await enterRegistrationDetails(user);
+    await user.click(screen.getByRole('button', { name: /register/i }));
+
+    const submitButton = screen.getByRole('button', { name: /registering/i });
+    expect(submitButton).toBeDisabled();
+
+    rejectRegistration(new Error('Email already registered'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /email already registered/i,
+    );
+    await waitFor(() => expect(submitButton).toBeEnabled());
+  });
+
   it('shows required-field errors when submitted empty', async () => {
     const user = userEvent.setup();
     const onRegister = vi.fn();
@@ -95,7 +165,9 @@ describe('RegistrationForm', () => {
     });
     await user.click(screen.getByRole('button', { name: /register/i }));
 
-    expect(screen.getByText(/uppercase letter/i)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('alert')).getByText(/uppercase letter/i),
+    ).toBeInTheDocument();
     expect(onRegister).not.toHaveBeenCalled();
   });
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import './App.css';
 import {
   BrowserRouter,
   Link,
@@ -117,9 +118,37 @@ function RegistrationPage() {
   };
 
   return (
-    <main>
-      <h1>Create an account</h1>
-      <RegistrationForm onRegister={handleRegister} />
+    <main className="auth-page">
+      <div className="auth-shell">
+        <aside className="auth-story">
+          <a aria-label="BookMyEvent home" className="auth-brand" href="/">
+            <img
+              alt="BookMyEvent — Discover, Book, Attend"
+              className="auth-logo"
+              src="/bookmyevent-logo.png"
+            />
+          </a>
+          <div className="auth-story-copy">
+            <span className="auth-eyebrow">MAKE ROOM FOR THE MOMENT</span>
+            <h2>Your next great night starts here.</h2>
+            <p>
+              Discover unforgettable events, find your people, and keep every
+              good story going.
+            </p>
+          </div>
+          <div aria-hidden="true" className="auth-orbit auth-orbit--one" />
+          <div aria-hidden="true" className="auth-orbit auth-orbit--two" />
+          <span className="auth-story-note">Find your kind of live.</span>
+        </aside>
+        <section aria-labelledby="registration-title" className="auth-card">
+          <div className="auth-card-heading">
+            <span className="auth-eyebrow">JOIN THE EXPERIENCE</span>
+            <h1 id="registration-title">Create your BookMyEvent account</h1>
+            <p>It only takes a minute to get started.</p>
+          </div>
+          <RegistrationForm onRegister={handleRegister} />
+        </section>
+      </div>
     </main>
   );
 }
@@ -137,12 +166,42 @@ function LoginPage() {
   };
 
   return (
-    <main>
-      <h1>Login</h1>
-      {location.state?.message && (
-        <p role="status">{location.state.message}</p>
-      )}
-      <LoginForm onLogin={handleLogin} />
+    <main className="auth-page">
+      <div className="auth-shell auth-shell--login">
+        <aside className="auth-story">
+          <a aria-label="BookMyEvent home" className="auth-brand" href="/">
+            <img
+              alt="BookMyEvent — Discover, Book, Attend"
+              className="auth-logo"
+              src="/bookmyevent-logo.png"
+            />
+          </a>
+          <div className="auth-story-copy">
+            <span className="auth-eyebrow">LIVE A LITTLE LOUDER</span>
+            <h2>Be there for the moments that matter.</h2>
+            <p>
+              Your next favorite concert, show, or shared memory is just around
+              the corner.
+            </p>
+          </div>
+          <div aria-hidden="true" className="auth-orbit auth-orbit--one" />
+          <div aria-hidden="true" className="auth-orbit auth-orbit--two" />
+          <span className="auth-story-note">Good times, made easy.</span>
+        </aside>
+        <section aria-labelledby="login-title" className="auth-card">
+          <div className="auth-card-heading">
+            <span className="auth-eyebrow">WELCOME BACK</span>
+            <h1 id="login-title">Log in to BookMyEvent</h1>
+            <p>Pick up right where the good times begin.</p>
+          </div>
+          {location.state?.message && (
+            <p className="auth-message auth-message--success" role="status">
+              {location.state.message}
+            </p>
+          )}
+          <LoginForm onLogin={handleLogin} />
+        </section>
+      </div>
     </main>
   );
 }

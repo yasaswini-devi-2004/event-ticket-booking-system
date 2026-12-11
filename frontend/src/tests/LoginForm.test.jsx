@@ -142,4 +142,40 @@ describe('LoginForm', () => {
       'password',
     );
   });
+
+  it('shows and hides the password', async () => {
+    const user = userEvent.setup();
+    renderLoginForm();
+    const password = screen.getByLabelText('Password');
+
+    await user.click(screen.getByRole('button', { name: /show password/i }));
+    expect(password).toHaveAttribute('type', 'text');
+
+    await user.click(screen.getByRole('button', { name: /hide password/i }));
+    expect(password).toHaveAttribute('type', 'password');
+  });
+
+  it('disables submission while the login request is pending', async () => {
+    const user = userEvent.setup();
+    let resolveLogin;
+    const onLogin = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveLogin = resolve;
+        }),
+    );
+    renderLoginForm(onLogin);
+
+    await enterCredentials(user);
+    await user.click(screen.getByRole('button', { name: /^login$/i }));
+
+    const submitButton = screen.getByRole('button', { name: /logging in/i });
+    expect(submitButton).toBeDisabled();
+
+    resolveLogin();
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      /login successful/i,
+    );
+    await waitFor(() => expect(submitButton).toBeEnabled());
+  });
 });

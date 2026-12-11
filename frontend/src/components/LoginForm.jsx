@@ -41,6 +41,7 @@ function LoginForm({ onLogin }) {
   const [loginError, setLoginError] = useState('');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -84,8 +85,13 @@ function LoginForm({ onLogin }) {
   };
 
   return (
-    <form aria-label="Login" noValidate onSubmit={handleSubmit}>
-      <div>
+    <form
+      aria-label="Login"
+      className="auth-form"
+      noValidate
+      onSubmit={handleSubmit}
+    >
+      <div className="auth-field">
         <label htmlFor="login-email">Email</label>
         <input
           autoComplete="email"
@@ -107,21 +113,35 @@ function LoginForm({ onLogin }) {
         )}
       </div>
 
-      <div>
+      <div className="auth-field">
         <label htmlFor="login-password">Password</label>
-        <input
-          autoComplete="current-password"
-          id="login-password"
-          name="password"
-          required
-          type="password"
-          value={credentials.password}
-          onChange={handleChange}
-          aria-invalid={Boolean(validationErrors.password)}
-          aria-describedby={
-            validationErrors.password ? 'login-password-error' : undefined
-          }
-        />
+        <div className="auth-input-wrap">
+          <input
+            autoComplete="current-password"
+            id="login-password"
+            name="password"
+            required
+            type={showPassword ? 'text' : 'password'}
+            value={credentials.password}
+            onChange={handleChange}
+            aria-invalid={Boolean(validationErrors.password)}
+            aria-describedby={
+              validationErrors.password ? 'login-password-error' : undefined
+            }
+          />
+          <button
+            aria-label={`${showPassword ? 'Hide' : 'Show'} password`}
+            className="password-toggle"
+            onClick={() => setShowPassword((visible) => !visible)}
+            type="button"
+          >
+            <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+              <circle cx="12" cy="12" r="3" />
+              {showPassword && <path d="m3 3 18 18" />}
+            </svg>
+          </button>
+        </div>
         {validationErrors.password && (
           <p id="login-password-error" role="alert">
             {validationErrors.password}
@@ -129,13 +149,23 @@ function LoginForm({ onLogin }) {
         )}
       </div>
 
-      <button disabled={isSubmitting} type="submit">
-        Login
+      <button className="auth-submit" disabled={isSubmitting} type="submit">
+        {isSubmitting ? 'Logging in…' : 'Login'}
       </button>
-      <a href="/register">Register</a>
 
-      {loginError && <p role="alert">{loginError}</p>}
-      {isLoggedIn && <p role="status">Login successful!</p>}
+      {loginError && (
+        <p className="auth-message auth-message--error" role="alert">
+          {loginError}
+        </p>
+      )}
+      {isLoggedIn && (
+        <p className="auth-message auth-message--success" role="status">
+          Login successful!
+        </p>
+      )}
+      <p className="auth-switch">
+        New to the platform? <a href="/register">Register</a>
+      </p>
     </form>
   );
 }

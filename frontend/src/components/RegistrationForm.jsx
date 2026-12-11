@@ -60,6 +60,15 @@ function RegistrationForm({ onRegister }) {
   const [isRegistered, setIsRegistered] = useState(false);
   const [serverError, setServerError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const passwordRequirements = [
+    { label: '8 characters or more', valid: formData.password.length >= 8 },
+    { label: 'An uppercase letter', valid: /[A-Z]/.test(formData.password) },
+    { label: 'A lowercase letter', valid: /[a-z]/.test(formData.password) },
+    { label: 'A number', valid: /\d/.test(formData.password) },
+  ];
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -100,8 +109,13 @@ function RegistrationForm({ onRegister }) {
   };
 
   return (
-    <form aria-label="Registration" noValidate onSubmit={handleSubmit}>
-      <div>
+    <form
+      aria-label="Registration"
+      className="auth-form"
+      noValidate
+      onSubmit={handleSubmit}
+    >
+      <div className="auth-field">
         <label htmlFor="registration-name">Name</label>
         <input
           autoComplete="name"
@@ -121,7 +135,7 @@ function RegistrationForm({ onRegister }) {
         )}
       </div>
 
-      <div>
+      <div className="auth-field">
         <label htmlFor="registration-email">Email</label>
         <input
           autoComplete="email"
@@ -141,22 +155,44 @@ function RegistrationForm({ onRegister }) {
         )}
       </div>
 
-      <div>
+      <div className="auth-field">
         <label htmlFor="registration-password">Password</label>
-        <input
-          autoComplete="new-password"
-          id="registration-password"
-          minLength={8}
-          name="password"
-          required
-          type="password"
-          value={formData.password}
-          onChange={handleChange}
-          aria-invalid={Boolean(errors.password)}
-          aria-describedby={
-            errors.password ? 'registration-password-error' : undefined
-          }
-        />
+        <div className="auth-input-wrap">
+          <input
+            autoComplete="new-password"
+            id="registration-password"
+            minLength={8}
+            name="password"
+            required
+            type={showPassword ? 'text' : 'password'}
+            value={formData.password}
+            onChange={handleChange}
+            aria-invalid={Boolean(errors.password)}
+            aria-describedby={
+              errors.password ? 'registration-password-error' : undefined
+            }
+          />
+          <button
+            aria-label={`${showPassword ? 'Hide' : 'Show'} password`}
+            className="password-toggle"
+            onClick={() => setShowPassword((visible) => !visible)}
+            type="button"
+          >
+            <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+              <circle cx="12" cy="12" r="3" />
+              {showPassword && <path d="m3 3 18 18" />}
+            </svg>
+          </button>
+        </div>
+        <ul aria-label="Password requirements" className="password-requirements">
+          {passwordRequirements.map(({ label, valid }) => (
+            <li data-valid={String(valid)} key={label}>
+              <span aria-hidden="true">{valid ? '✓' : '○'}</span>
+              {label}
+            </li>
+          ))}
+        </ul>
         {errors.password && (
           <ul id="registration-password-error" role="alert">
             {errors.password.map((error) => (
@@ -166,23 +202,37 @@ function RegistrationForm({ onRegister }) {
         )}
       </div>
 
-      <div>
+      <div className="auth-field">
         <label htmlFor="registration-confirm-password">Confirm Password</label>
-        <input
-          autoComplete="new-password"
-          id="registration-confirm-password"
-          name="confirmPassword"
-          required
-          type="password"
-          value={formData.confirmPassword}
-          onChange={handleChange}
-          aria-invalid={Boolean(errors.confirmPassword)}
-          aria-describedby={
-            errors.confirmPassword
-              ? 'registration-confirm-password-error'
-              : undefined
-          }
-        />
+        <div className="auth-input-wrap">
+          <input
+            autoComplete="new-password"
+            id="registration-confirm-password"
+            name="confirmPassword"
+            required
+            type={showConfirmPassword ? 'text' : 'password'}
+            value={formData.confirmPassword}
+            onChange={handleChange}
+            aria-invalid={Boolean(errors.confirmPassword)}
+            aria-describedby={
+              errors.confirmPassword
+                ? 'registration-confirm-password-error'
+                : undefined
+            }
+          />
+          <button
+            aria-label={`${showConfirmPassword ? 'Hide' : 'Show'} confirm password`}
+            className="password-toggle"
+            onClick={() => setShowConfirmPassword((visible) => !visible)}
+            type="button"
+          >
+            <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+              <circle cx="12" cy="12" r="3" />
+              {showConfirmPassword && <path d="m3 3 18 18" />}
+            </svg>
+          </button>
+        </div>
         {errors.confirmPassword && (
           <p id="registration-confirm-password-error" role="alert">
             {errors.confirmPassword}
@@ -190,12 +240,14 @@ function RegistrationForm({ onRegister }) {
         )}
       </div>
 
-      <button disabled={isSubmitting} type="submit">
+      <button className="auth-submit" disabled={isSubmitting} type="submit">
         {isSubmitting ? 'Registering…' : 'Register'}
       </button>
-      {serverError && <p role="alert">{serverError}</p>}
-      {isRegistered && <p role="status">Registration successful!</p>}
-      <a href="/login">Login</a>
+      {serverError && <p className="auth-message auth-message--error" role="alert">{serverError}</p>}
+      {isRegistered && <p className="auth-message auth-message--success" role="status">Registration successful!</p>}
+      <p className="auth-switch">
+        Already have an account? <a href="/login">Login</a>
+      </p>
     </form>
   );
 }
