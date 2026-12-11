@@ -1,8 +1,10 @@
+// Validates, hashes, and transactionally creates the first ADMIN account.
 import bcrypt from "bcryptjs";
 import pool from "../config/db.js";
 import { validateRegistration } from "../validators/registerValidation.js";
 
 const SALT_ROUNDS = 12;
+// Keep this key pair stable so all initializer processes acquire the same lock.
 const ADMIN_LOCK_NAMESPACE = 20261211;
 const ADMIN_LOCK_ID = 1;
 
@@ -41,6 +43,7 @@ export async function initializeFirstAdmin(credentials) {
     await client.query("BEGIN");
     transactionStarted = true;
 
+    // Serialize bootstrap attempts so concurrent processes cannot create two admins.
     await client.query("SELECT pg_advisory_xact_lock($1, $2)", [
       ADMIN_LOCK_NAMESPACE,
       ADMIN_LOCK_ID,

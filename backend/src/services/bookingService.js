@@ -1,7 +1,9 @@
+// Creates capacity-safe ticket bookings and retrieves a user's booking history.
 import pool from "../config/db.js";
 import { EventConflictError, EventNotFoundError } from "./eventErrors.js";
 
 function calculateTotalPrice(ticketPrice, quantity) {
+  // Use integer cents to avoid floating-point rounding in ticket totals.
   const unitPriceCents = BigInt(Math.round(Number(ticketPrice) * 100));
   const totalCents = unitPriceCents * BigInt(quantity);
   const wholeUnits = totalCents / 100n;
@@ -18,6 +20,7 @@ export async function createBooking(userId, { eventId, quantity }) {
     await client.query("BEGIN");
     transactionStarted = true;
 
+    // FOR UPDATE serializes bookings for this event to prevent capacity oversells.
     const eventResult = await client.query(
       `SELECT id, ticket_price, capacity, tickets_sold, starts_at,
               is_published, is_available

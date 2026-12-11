@@ -1,3 +1,4 @@
+// Reads and modifies event records, including publication and availability state.
 import pool from "../config/db.js";
 import {
   EventConflictError,
@@ -72,6 +73,7 @@ export async function createEvent(data) {
 export async function updateEvent(eventId, data) {
   const fields = Object.keys(data);
   const values = [eventId];
+  // SQL parameters protect values; this allow-list protects dynamic column names.
   const assignments = fields.map((field) => {
     const column = UPDATE_COLUMNS[field];
     values.push(data[field]);
@@ -80,6 +82,7 @@ export async function updateEvent(eventId, data) {
 
   let whereClause = "id = $1 AND deleted_at IS NULL";
   if (data.capacity !== undefined) {
+    // Apply this check atomically with the update to avoid racing new bookings.
     values.push(data.capacity);
     whereClause += ` AND tickets_sold <= $${values.length}`;
   }
@@ -148,6 +151,7 @@ export async function setEventAvailability(eventId, isAvailable) {
 }
 
 export async function deleteEvent(eventId) {
+  // Soft deletion preserves bookings that reference this event.
   const result = await pool.query(
     `UPDATE events
      SET is_published = FALSE,

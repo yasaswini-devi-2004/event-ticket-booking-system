@@ -1,3 +1,4 @@
+// Validates and normalizes credentials before they reach the login service.
 import { isValidEmail } from "./emailValidation.js";
 
 export function validateLogin(body) {

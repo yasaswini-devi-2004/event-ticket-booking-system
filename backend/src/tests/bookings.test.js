@@ -1,3 +1,4 @@
+// Tests booking authorization, capacity checks, and user-scoped booking history.
 import {
   afterEach,
   beforeEach,

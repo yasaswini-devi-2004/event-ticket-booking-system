@@ -1,3 +1,4 @@
+-- Defines event inventory and bookings with capacity, date, and ownership constraints.
 CREATE TABLE events (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     title VARCHAR(150) NOT NULL,

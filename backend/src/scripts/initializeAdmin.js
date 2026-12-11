@@ -1,3 +1,4 @@
+// Runs the one-time CLI workflow for creating the initial ADMIN account.
 import pool from "../config/db.js";
 import {
   AdminAlreadyInitializedError,
@@ -23,6 +24,7 @@ async function main() {
     ) {
       console.error(error.message);
     } else {
+      // Avoid logging unexpected error details that could contain sensitive configuration.
       console.error(
         "Admin initialization failed. Check Neon connectivity and configuration.",
       );

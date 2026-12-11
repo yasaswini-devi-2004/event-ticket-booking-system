@@ -1,3 +1,4 @@
+// Signs access JWTs using the backend secret and configured expiration.
 import jwt from "jsonwebtoken";
 
 export function createAuthToken(user) {

@@ -1,3 +1,4 @@
+// Exposes public event browsing and ADMIN-only event management routes.
 import { Router } from "express";
 import {
   create,

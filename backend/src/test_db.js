@@ -1,3 +1,4 @@
+// Performs a one-off database connectivity check and closes the pool afterward.
 import pool from "./config/db.js";
 
 async function testConnection() {

@@ -1,4 +1,5 @@
 
+-- Defines user accounts, permitted roles, and case-insensitive email uniqueness.
 CREATE TABLE users (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR(100) NOT NULL,

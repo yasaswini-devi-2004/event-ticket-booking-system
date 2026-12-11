@@ -1,3 +1,4 @@
+// Tests first-admin creation, credential handling, locking, and duplicate prevention.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import bcrypt from "bcryptjs";
 import pool from "../config/db.js";

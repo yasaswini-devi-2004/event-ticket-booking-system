@@ -1,3 +1,4 @@
+// Defines typed event errors for consistent handling by controllers.
 export class EventNotFoundError extends Error {
   constructor() {
     super("Event not found");

@@ -1,3 +1,4 @@
+// Creates reusable middleware that permits access only to selected user roles.
 const VALID_ROLES = new Set(["USER", "ADMIN"]);
 
 export default function authorizeRole(...allowedRoles) {

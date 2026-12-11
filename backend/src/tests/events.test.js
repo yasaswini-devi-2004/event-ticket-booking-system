@@ -1,3 +1,4 @@
+// Tests public event browsing and ADMIN-only event management operations.
 import {
   afterEach,
   beforeEach,

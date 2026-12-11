@@ -1,3 +1,4 @@
+// Verifies credentials and attaches the current database user to each request.
 import jwt from "jsonwebtoken";
 import pool from "../config/db.js";
 import { getCookieValue } from "../security/authCookies.js";
@@ -47,6 +48,7 @@ export default async function authMiddleware(req, res, next) {
 
   let result;
   try {
+    // Load the current role from the database so token claims cannot preserve revoked access.
     result = await pool.query(
       "SELECT id, email, role FROM users WHERE id = $1 LIMIT 1",
       [userId],

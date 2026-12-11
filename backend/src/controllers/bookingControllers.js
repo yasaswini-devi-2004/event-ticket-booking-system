@@ -1,3 +1,4 @@
+// Validates booking requests and returns the booking or history response.
 import {
   EventConflictError,
   EventNotFoundError,

@@ -1,3 +1,4 @@
+// Validates booking payloads and restricts clients to supported booking fields.
 import { normalizeDatabaseId } from "./databaseIdValidation.js";
 
 function isObject(value) {

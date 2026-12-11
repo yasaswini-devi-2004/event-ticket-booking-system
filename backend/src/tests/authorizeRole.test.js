@@ -1,3 +1,4 @@
+// Tests role-based route access using the user's current database role.
 import {
   afterEach,
   beforeEach,

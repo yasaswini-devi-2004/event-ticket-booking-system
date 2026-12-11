@@ -1,4 +1,5 @@
 
+// Tests registration and login routes, including validation and safe responses.
 import {
   afterEach,
   beforeAll,

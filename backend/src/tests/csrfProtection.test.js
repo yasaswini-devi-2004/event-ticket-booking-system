@@ -1,3 +1,4 @@
+// Tests CSRF checks for state-changing requests using cookie authentication.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";

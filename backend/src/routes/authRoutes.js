@@ -1,3 +1,4 @@
+// Maps authentication endpoints to their controllers and security middleware.
 import { Router } from "express";
 import {
   currentUser,

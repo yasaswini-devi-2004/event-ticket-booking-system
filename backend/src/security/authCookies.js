@@ -1,3 +1,4 @@
+// Creates and manages the HttpOnly access cookie and signed CSRF cookie.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 const ACCESS_COOKIE = "access_token";
@@ -40,6 +41,7 @@ export function createCsrfToken() {
     throw new Error("JWT_SECRET is not configured");
   }
 
+  // Sign a random nonce so the readable CSRF cookie can be verified without a server-side session.
   const nonce = randomBytes(32).toString("base64url");
   const signature = createHmac("sha256", secret).update(nonce).digest("base64url");
   return `${nonce}.${signature}`;
@@ -52,6 +54,7 @@ function safeEqual(left, right) {
 
   const leftBuffer = Buffer.from(left);
   const rightBuffer = Buffer.from(right);
+  // timingSafeEqual requires equal-length buffers.
   return (
     leftBuffer.length === rightBuffer.length &&
     timingSafeEqual(leftBuffer, rightBuffer)
@@ -82,6 +85,7 @@ export function csrfTokenMatches(cookieToken, headerToken) {
 }
 
 export function setAuthCookies(res, accessToken) {
+  // Keep the access token HttpOnly while allowing the client to echo the CSRF token in a header.
   res.cookie(ACCESS_COOKIE, accessToken, cookieOptions(true));
   res.cookie(CSRF_COOKIE, createCsrfToken(), cookieOptions(false));
 }

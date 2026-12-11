@@ -1,3 +1,4 @@
+// Tests JWT and cookie authentication, session lookup, and logout behavior.
 import {
   afterEach,
   beforeEach,

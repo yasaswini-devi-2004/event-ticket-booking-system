@@ -1,3 +1,4 @@
+// Validates and normalizes public registration data without accepting a role.
 import { isValidEmail } from "./emailValidation.js";
 
 export function validateRegistration(body) {

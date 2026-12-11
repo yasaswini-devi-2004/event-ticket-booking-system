@@ -1,3 +1,4 @@
+// Validates event API requests and maps event service results to HTTP responses.
 import {
   EventConflictError,
   EventDataConflictError,

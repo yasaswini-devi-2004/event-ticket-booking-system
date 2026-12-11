@@ -1,3 +1,4 @@
+// Validates event payloads and converts API fields into database-ready values.
 import { normalizeDatabaseId } from "./databaseIdValidation.js";
 
 const EVENT_FIELDS = new Set([
@@ -109,6 +110,7 @@ export function validateEventInput(body, { partial = false } = {}) {
   }
 
   if (body.ticketPrice !== undefined) {
+    // Reject values that cannot be represented as an exact number of cents.
     if (
       typeof body.ticketPrice !== "number" ||
       !Number.isFinite(body.ticketPrice) ||

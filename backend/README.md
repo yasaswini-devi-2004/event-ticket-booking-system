@@ -1,3 +1,4 @@
+<!-- Documents backend setup and the controlled first-admin initialization process. -->
 # Backend admin initialization
 
 The public registration endpoint only creates `USER` accounts. Create the first

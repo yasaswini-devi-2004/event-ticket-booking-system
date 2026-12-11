@@ -1,3 +1,4 @@
+// Requires a valid CSRF token for state-changing requests authenticated by cookies.
 import {
   csrfTokenMatches,
   getCookieValue,
@@ -10,6 +11,7 @@ export default function csrfProtection(req, res, next) {
     return next();
   }
 
+  // Browsers attach cookies automatically, so cookie-authenticated mutations require a CSRF proof.
   const usesCookieAuthentication =
     req.authMethod === "cookie" || getCookieValue(req, "access_token");
   if (!usesCookieAuthentication) {

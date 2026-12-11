@@ -1,3 +1,4 @@
+// Implements user registration and password-based authentication against PostgreSQL.
 import bcrypt from "bcryptjs";
 import pool from "../config/db.js";
 
@@ -37,6 +38,7 @@ export async function registerUser({ name, email, password }) {
 
     return result.rows[0];
   } catch (error) {
+    // The unique index also handles a duplicate created after the pre-insert lookup.
     if (error.code === "23505" && error.constraint === "unique_users_email") {
       throw new EmailAlreadyExistsError();
     }

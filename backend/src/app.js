@@ -1,4 +1,5 @@
 
+// Creates the Express app and mounts shared middleware and API routes.
 import express from "express";
 import cors from "cors";
 import authRoutes from "./routes/authRoutes.js";

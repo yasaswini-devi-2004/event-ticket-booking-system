@@ -1,3 +1,4 @@
+// Translates registration, login, session, and logout requests into HTTP responses.
 import { validateLogin } from "../validators/loginValidation.js";
 import { validateRegistration } from "../validators/registerValidation.js";
 import {
@@ -22,6 +23,7 @@ export async function login(req, res) {
     const user = await authenticateUser(data);
 
     if (!user) {
+      // Keep this response generic to prevent account enumeration.
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
