@@ -1,0 +1,165 @@
+import pool from "../config/db.js";
+import {
+  EventConflictError,
+  EventDataConflictError,
+  EventNotFoundError,
+} from "./eventErrors.js";
+
+const EVENT_COLUMNS =
+  "id, title, description, venue, starts_at, ends_at, ticket_price, capacity, tickets_sold, is_published, is_available, created_at, updated_at";
+
+const UPDATE_COLUMNS = {
+  title: "title",
+  description: "description",
+  venue: "venue",
+  starts_at: "starts_at",
+  ends_at: "ends_at",
+  ticket_price: "ticket_price",
+  capacity: "capacity",
+  is_published: "is_published",
+  is_available: "is_available",
+};
+
+export async function listPublishedEvents() {
+  const result = await pool.query(
+    `SELECT ${EVENT_COLUMNS}
+     FROM events
+     WHERE is_published = TRUE AND deleted_at IS NULL
+     ORDER BY starts_at ASC`,
+  );
+  return result.rows;
+}
+
+export async function getPublishedEvent(eventId) {
+  const result = await pool.query(
+    `SELECT ${EVENT_COLUMNS}
+     FROM events
+     WHERE id = $1 AND is_published = TRUE AND deleted_at IS NULL`,
+    [eventId],
+  );
+
+  if (!result.rows[0]) {
+    throw new EventNotFoundError();
+  }
+
+  return result.rows[0];
+}
+
+export async function createEvent(data) {
+  const result = await pool.query(
+    `INSERT INTO events (
+       title, description, venue, starts_at, ends_at, ticket_price,
+       capacity, is_published, is_available
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     RETURNING ${EVENT_COLUMNS}`,
+    [
+      data.title,
+      data.description,
+      data.venue,
+      data.starts_at,
+      data.ends_at,
+      data.ticket_price,
+      data.capacity,
+      data.is_published,
+      data.is_available,
+    ],
+  );
+
+  return result.rows[0];
+}
+
+export async function updateEvent(eventId, data) {
+  const fields = Object.keys(data);
+  const values = [eventId];
+  const assignments = fields.map((field) => {
+    const column = UPDATE_COLUMNS[field];
+    values.push(data[field]);
+    return `${column} = $${values.length}`;
+  });
+
+  let whereClause = "id = $1 AND deleted_at IS NULL";
+  if (data.capacity !== undefined) {
+    values.push(data.capacity);
+    whereClause += ` AND tickets_sold <= $${values.length}`;
+  }
+
+  let result;
+  try {
+    result = await pool.query(
+      `UPDATE events
+       SET ${assignments.join(", ")}, updated_at = CURRENT_TIMESTAMP
+       WHERE ${whereClause}
+       RETURNING ${EVENT_COLUMNS}`,
+      values,
+    );
+  } catch (error) {
+    if (error.code === "23514" && error.constraint === "events_dates_order") {
+      throw new EventDataConflictError("endsAt must be after startsAt");
+    }
+    if (
+      error.code === "23514" &&
+      error.constraint === "events_sold_within_capacity"
+    ) {
+      throw new EventConflictError(
+        "Capacity cannot be lower than tickets already sold",
+      );
+    }
+    throw error;
+  }
+
+  if (result.rows[0]) {
+    return result.rows[0];
+  }
+
+  const existing = await pool.query(
+    "SELECT id, tickets_sold FROM events WHERE id = $1 AND deleted_at IS NULL",
+    [eventId],
+  );
+  if (!existing.rows[0]) {
+    throw new EventNotFoundError();
+  }
+  if (
+    data.capacity !== undefined &&
+    data.capacity < existing.rows[0].tickets_sold
+  ) {
+    throw new EventConflictError(
+      "Capacity cannot be lower than tickets already sold",
+    );
+  }
+
+  throw new EventNotFoundError();
+}
+
+export async function setEventAvailability(eventId, isAvailable) {
+  const result = await pool.query(
+    `UPDATE events
+     SET is_available = $2, updated_at = CURRENT_TIMESTAMP
+     WHERE id = $1 AND deleted_at IS NULL
+     RETURNING ${EVENT_COLUMNS}`,
+    [eventId, isAvailable],
+  );
+
+  if (!result.rows[0]) {
+    throw new EventNotFoundError();
+  }
+
+  return result.rows[0];
+}
+
+export async function deleteEvent(eventId) {
+  const result = await pool.query(
+    `UPDATE events
+     SET is_published = FALSE,
+         is_available = FALSE,
+         deleted_at = CURRENT_TIMESTAMP,
+         updated_at = CURRENT_TIMESTAMP
+     WHERE id = $1 AND deleted_at IS NULL
+     RETURNING id`,
+    [eventId],
+  );
+
+  if (!result.rows[0]) {
+    throw new EventNotFoundError();
+  }
+}

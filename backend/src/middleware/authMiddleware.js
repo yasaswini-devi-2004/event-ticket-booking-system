@@ -1,0 +1,58 @@
+import jwt from "jsonwebtoken";
+import pool from "../config/db.js";
+
+function unauthorized(res) {
+  return res.status(401).json({ message: "Unauthorized" });
+}
+
+export default async function authMiddleware(req, res, next) {
+  const authorization = req.get("authorization");
+  const match =
+    typeof authorization === "string"
+      ? authorization.match(/^Bearer\s+([^\s]+)$/i)
+      : null;
+
+  if (!match) {
+    return unauthorized(res);
+  }
+
+  let decodedToken;
+
+  try {
+    decodedToken = jwt.verify(match[1], process.env.JWT_SECRET);
+  } catch {
+    return unauthorized(res);
+  }
+
+  const userId = decodedToken?.userId;
+  if (
+    (typeof userId !== "string" && typeof userId !== "number") ||
+    userId === ""
+  ) {
+    return unauthorized(res);
+  }
+
+  let result;
+  try {
+    result = await pool.query(
+      "SELECT id, email, role FROM users WHERE id = $1 LIMIT 1",
+      [userId],
+    );
+  } catch (error) {
+    console.error("Authentication user lookup failed:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+
+  const user = result.rows[0];
+  if (!user) {
+    return unauthorized(res);
+  }
+
+  req.user = {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+  };
+
+  return next();
+}

@@ -1,0 +1,121 @@
+import {
+  EventConflictError,
+  EventDataConflictError,
+  EventNotFoundError,
+} from "../services/eventErrors.js";
+import {
+  createEvent,
+  deleteEvent,
+  getPublishedEvent,
+  listPublishedEvents,
+  setEventAvailability,
+  updateEvent,
+} from "../services/eventService.js";
+import {
+  isValidId,
+  validateAvailabilityInput,
+  validateEventInput,
+} from "../validators/eventValidation.js";
+
+function handleEventError(res, error) {
+  if (error instanceof EventNotFoundError) {
+    return res.status(404).json({ message: error.message });
+  }
+  if (error instanceof EventConflictError) {
+    return res.status(409).json({ message: error.message });
+  }
+  if (error instanceof EventDataConflictError) {
+    return res.status(400).json({ message: error.message });
+  }
+
+  console.error("Event request failed:", error);
+  return res.status(500).json({ message: "Internal server error" });
+}
+
+export async function listEvents(_req, res) {
+  try {
+    const events = await listPublishedEvents();
+    return res.status(200).json({ events });
+  } catch (error) {
+    return handleEventError(res, error);
+  }
+}
+
+export async function getEvent(req, res) {
+  if (!isValidId(req.params.eventId)) {
+    return res.status(400).json({ message: "Invalid event ID" });
+  }
+
+  try {
+    const event = await getPublishedEvent(req.params.eventId);
+    return res.status(200).json({ event });
+  } catch (error) {
+    return handleEventError(res, error);
+  }
+}
+
+export async function create(req, res) {
+  const { data, error } = validateEventInput(req.body);
+  if (error) {
+    return res.status(400).json({ message: error });
+  }
+
+  try {
+    const event = await createEvent(data);
+    return res.status(201).json({ event });
+  } catch (serviceError) {
+    return handleEventError(res, serviceError);
+  }
+}
+
+export async function update(req, res) {
+  if (!isValidId(req.params.eventId)) {
+    return res.status(400).json({ message: "Invalid event ID" });
+  }
+
+  const { data, error } = validateEventInput(req.body, { partial: true });
+  if (error) {
+    return res.status(400).json({ message: error });
+  }
+
+  try {
+    const event = await updateEvent(req.params.eventId, data);
+    return res.status(200).json({ event });
+  } catch (serviceError) {
+    return handleEventError(res, serviceError);
+  }
+}
+
+export async function setAvailability(req, res) {
+  if (!isValidId(req.params.eventId)) {
+    return res.status(400).json({ message: "Invalid event ID" });
+  }
+
+  const { data, error } = validateAvailabilityInput(req.body);
+  if (error) {
+    return res.status(400).json({ message: error });
+  }
+
+  try {
+    const event = await setEventAvailability(
+      req.params.eventId,
+      data.isAvailable,
+    );
+    return res.status(200).json({ event });
+  } catch (serviceError) {
+    return handleEventError(res, serviceError);
+  }
+}
+
+export async function remove(req, res) {
+  if (!isValidId(req.params.eventId)) {
+    return res.status(400).json({ message: "Invalid event ID" });
+  }
+
+  try {
+    await deleteEvent(req.params.eventId);
+    return res.status(204).end();
+  } catch (serviceError) {
+    return handleEventError(res, serviceError);
+  }
+}

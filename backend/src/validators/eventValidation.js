@@ -1,0 +1,168 @@
+import { normalizeDatabaseId } from "./databaseIdValidation.js";
+
+const EVENT_FIELDS = new Set([
+  "title",
+  "description",
+  "venue",
+  "startsAt",
+  "endsAt",
+  "ticketPrice",
+  "capacity",
+  "isPublished",
+  "isAvailable",
+]);
+
+function isObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function parseDate(value, field) {
+  if (typeof value !== "string" || Number.isNaN(Date.parse(value))) {
+    return { error: `${field} must be a valid date` };
+  }
+
+  return { value: new Date(value).toISOString() };
+}
+
+export function isValidId(value) {
+  return normalizeDatabaseId(value) !== null;
+}
+
+export function validateEventInput(body, { partial = false } = {}) {
+  if (!isObject(body)) {
+    return { data: null, error: "Event data must be an object" };
+  }
+
+  const unknownField = Object.keys(body).find(
+    (field) => !EVENT_FIELDS.has(field),
+  );
+  if (unknownField) {
+    return { data: null, error: `Unsupported event field: ${unknownField}` };
+  }
+
+  if (partial && Object.keys(body).length === 0) {
+    return { data: null, error: "At least one event field is required" };
+  }
+
+  const data = {};
+  const requiredFields = partial
+    ? []
+    : ["title", "venue", "startsAt", "endsAt", "ticketPrice", "capacity"];
+
+  for (const field of requiredFields) {
+    if (body[field] === undefined || body[field] === null) {
+      return { data: null, error: `${field} is required` };
+    }
+  }
+
+  if (body.title !== undefined) {
+    if (
+      typeof body.title !== "string" ||
+      !body.title.trim() ||
+      body.title.trim().length > 150
+    ) {
+      return { data: null, error: "title must be 1 to 150 characters" };
+    }
+    data.title = body.title.trim();
+  }
+
+  if (body.description !== undefined) {
+    if (
+      body.description !== null &&
+      (typeof body.description !== "string" ||
+        body.description.length > 5000)
+    ) {
+      return { data: null, error: "description must be 5000 characters or fewer" };
+    }
+    data.description = body.description?.trim() || null;
+  } else if (!partial) {
+    data.description = null;
+  }
+
+  if (body.venue !== undefined) {
+    if (
+      typeof body.venue !== "string" ||
+      !body.venue.trim() ||
+      body.venue.trim().length > 255
+    ) {
+      return { data: null, error: "venue must be 1 to 255 characters" };
+    }
+    data.venue = body.venue.trim();
+  }
+
+  for (const field of ["startsAt", "endsAt"]) {
+    if (body[field] !== undefined) {
+      const parsed = parseDate(body[field], field);
+      if (parsed.error) {
+        return { data: null, error: parsed.error };
+      }
+      data[field === "startsAt" ? "starts_at" : "ends_at"] = parsed.value;
+    }
+  }
+
+  if (
+    data.starts_at &&
+    data.ends_at &&
+    new Date(data.starts_at) >= new Date(data.ends_at)
+  ) {
+    return { data: null, error: "endsAt must be after startsAt" };
+  }
+
+  if (body.ticketPrice !== undefined) {
+    if (
+      typeof body.ticketPrice !== "number" ||
+      !Number.isFinite(body.ticketPrice) ||
+      body.ticketPrice < 0 ||
+      body.ticketPrice > 99999999.99 ||
+      Number(body.ticketPrice.toFixed(2)) !== body.ticketPrice
+    ) {
+      return {
+        data: null,
+        error: "ticketPrice must be a non-negative amount with at most 2 decimals",
+      };
+    }
+    data.ticket_price = body.ticketPrice.toFixed(2);
+  }
+
+  if (body.capacity !== undefined) {
+    if (
+      !Number.isInteger(body.capacity) ||
+      body.capacity < 1 ||
+      body.capacity > 2147483647
+    ) {
+      return { data: null, error: "capacity must be a positive whole number" };
+    }
+    data.capacity = body.capacity;
+  }
+
+  for (const [inputField, databaseField, defaultValue] of [
+    ["isPublished", "is_published", false],
+    ["isAvailable", "is_available", true],
+  ]) {
+    if (body[inputField] !== undefined) {
+      if (typeof body[inputField] !== "boolean") {
+        return { data: null, error: `${inputField} must be a boolean` };
+      }
+      data[databaseField] = body[inputField];
+    } else if (!partial) {
+      data[databaseField] = defaultValue;
+    }
+  }
+
+  return { data, error: null };
+}
+
+export function validateAvailabilityInput(body) {
+  if (
+    !isObject(body) ||
+    Object.keys(body).length !== 1 ||
+    typeof body.isAvailable !== "boolean"
+  ) {
+    return {
+      data: null,
+      error: "isAvailable must be a boolean",
+    };
+  }
+
+  return { data: { isAvailable: body.isAvailable }, error: null };
+}
