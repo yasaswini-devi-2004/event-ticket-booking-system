@@ -1,5 +1,5 @@
 // Tests auth API integration, cookie/CSRF requests, redirects, and role-based UI.
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -154,6 +154,18 @@ describe('frontend authentication flow', () => {
     expect(await screen.findByRole('form', { name: /login/i })).toBeVisible();
   });
 
+  it('redirects an unauthenticated visitor from an admin subroute to login', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse({ message: 'Unauthorized' }, 401),
+    );
+    renderAt('/admin/events');
+
+    expect(await screen.findByRole('form', { name: /login/i })).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: /admin dashboard/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it('renders the user dashboard without admin navigation for USER', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({
@@ -196,6 +208,100 @@ describe('frontend authentication flow', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('keeps an authenticated USER out of admin subroutes', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        user: {
+          id: 2,
+          name: 'User',
+          email: 'user@example.com',
+          role: 'USER',
+        },
+      }),
+    );
+    renderAt('/admin/bookings');
+
+    expect(
+      await screen.findByRole('heading', { name: /user dashboard/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: /admin dashboard/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('allows an authenticated ADMIN restored from the session to access /admin', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        user: {
+          id: 1,
+          name: 'Admin',
+          email: 'admin@example.com',
+          role: 'ADMIN',
+        },
+      }),
+    );
+    renderAt('/admin');
+
+    expect(
+      await screen.findByRole('heading', { name: /admin dashboard/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('renders the Manage Events page on its protected admin route', async () => {
+    fetch
+      .mockResolvedValueOnce(
+        jsonResponse({
+          user: {
+            id: 1,
+            name: 'Admin',
+            email: 'admin@example.com',
+            role: 'ADMIN',
+          },
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ events: [] }));
+    renderAt('/admin/events');
+
+    expect(
+      await screen.findByRole('heading', { name: /manage events/i }),
+    ).toBeInTheDocument();
+    const adminNavigation = screen.getByRole('navigation', {
+      name: /admin navigation/i,
+    });
+    expect(
+      within(adminNavigation).getByRole('link', { name: /manage events/i }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('shows a loading state instead of redirecting while the session is checked', async () => {
+    let resolveSession;
+    fetch.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSession = resolve;
+      }),
+    );
+    renderAt('/admin');
+
+    expect(screen.getByRole('status')).toHaveTextContent(/checking your session/i);
+    expect(
+      screen.queryByRole('form', { name: /login/i }),
+    ).not.toBeInTheDocument();
+
+    resolveSession(
+      jsonResponse({
+        user: {
+          id: 1,
+          name: 'Admin',
+          email: 'admin@example.com',
+          role: 'ADMIN',
+        },
+      }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: /admin dashboard/i }),
+    ).toBeInTheDocument();
+  });
+
   it('shows admin navigation only when the authenticated role is ADMIN', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({
@@ -212,8 +318,11 @@ describe('frontend authentication flow', () => {
     expect(
       await screen.findByRole('heading', { name: /admin dashboard/i }),
     ).toBeInTheDocument();
+    const adminNavigation = screen.getByRole('navigation', {
+      name: /admin navigation/i,
+    });
     expect(
-      screen.getByRole('link', { name: /manage events/i }),
-    ).toHaveAttribute('href', '/admin');
+      within(adminNavigation).getByRole('link', { name: /manage events/i }),
+    ).toHaveAttribute('href', '/admin/events');
   });
 });

@@ -1,5 +1,4 @@
 // Defines application routes, auth pages, and client-side role-specific views.
-import { useState } from 'react';
 import './App.css';
 import {
   BrowserRouter,
@@ -11,7 +10,12 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import LoginForm from './components/LoginForm.jsx';
+import LogoutButton from './components/LogoutButton.jsx';
 import RegistrationForm from './components/RegistrationForm.jsx';
+import AdminLayout from './pages/admin/AdminLayout.jsx';
+import AdminDashboard from './pages/admin/AdminDashboard.jsx';
+import ManageEvents from './pages/admin/ManageEvents.jsx';
+import CreateEvent from './pages/admin/CreateEvent.jsx';
 import { AuthProvider } from './context/AuthProvider.jsx';
 import { useAuth } from './context/useAuth.js';
 
@@ -52,45 +56,12 @@ function UserDashboard() {
   );
 }
 
-function AdminDashboard() {
-  return (
-    <main>
-      <Navigation />
-      <h1>Admin Dashboard</h1>
-    </main>
-  );
-}
-
 function Navigation() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  const [logoutError, setLogoutError] = useState('');
-
-  const handleLogout = async () => {
-    setLogoutError('');
-    try {
-      await logout();
-      navigate('/login', { replace: true });
-    } catch {
-      setLogoutError('Unable to log out. Please try again.');
-    }
-  };
-
   return (
-    <>
-      <nav aria-label="Primary navigation">
-        <Link to={user.role === 'ADMIN' ? '/admin' : '/dashboard'}>
-          Dashboard
-        </Link>
-        {user.role === 'ADMIN' && (
-          <Link to="/admin">Manage events</Link>
-        )}
-        <button onClick={handleLogout} type="button">
-          Log out
-        </button>
-      </nav>
-      {logoutError && <p role="alert">{logoutError}</p>}
-    </>
+    <nav aria-label="Primary navigation">
+      <Link to="/dashboard">Dashboard</Link>
+      <LogoutButton />
+    </nav>
   );
 }
 
@@ -226,10 +197,15 @@ export function AppRoutes() {
         path="/admin"
         element={
           <ProtectedRoute requiredRole="ADMIN">
-            <AdminDashboard />
+            <AdminLayout />
           </ProtectedRoute>
         }
-      />
+      >
+        <Route element={<AdminDashboard />} index />
+        <Route element={<CreateEvent />} path="events/new" />
+        <Route element={<ManageEvents />} path="events" />
+        <Route element={<Navigate replace to="/admin" />} path="*" />
+      </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

@@ -1,0 +1,165 @@
+/* Styles the reusable event form and its field-level validation feedback. */
+.event-form {
+  display: flex;
+  flex-direction: column;
+  gap: 23px;
+  border: 1px solid #eeeaf4;
+  border-radius: 15px;
+  background: #fff;
+  padding: clamp(18px, 3vw, 29px);
+  box-shadow: 0 6px 20px rgba(48, 34, 69, 0.025);
+}
+
+.event-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 16px;
+}
+
+.event-form__field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+  color: #393346;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.event-form__field--full {
+  grid-column: 1 / -1;
+}
+
+.event-form__field small {
+  color: #96909f;
+  font-size: 10px;
+  font-weight: 450;
+}
+
+.event-form__field input,
+.event-form__field select,
+.event-form__field textarea {
+  width: 100%;
+  min-height: 43px;
+  box-sizing: border-box;
+  border: 1px solid #e6e2ec;
+  border-radius: 9px;
+  outline: none;
+  background: #fff;
+  padding: 10px 12px;
+  color: #252033;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 450;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.event-form__field textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.event-form__field input:focus,
+.event-form__field select:focus,
+.event-form__field textarea:focus {
+  border-color: #8051c7;
+  box-shadow: 0 0 0 3px rgba(128, 81, 199, 0.12);
+}
+
+.event-form__field [aria-invalid='true'] {
+  border-color: #d34d66;
+}
+
+.event-form__error {
+  color: #b5334c;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.event-form__submit-error {
+  border: 1px solid #f1c6ce;
+  border-radius: 9px;
+  background: #fff3f5;
+  padding: 11px 13px;
+  color: #a52e45;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.event-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  border-top: 1px solid #f0edf4;
+  padding-top: 17px;
+}
+
+.event-form__cancel,
+.event-form__submit {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e5deef;
+  border-radius: 9px;
+  background: #fff;
+  padding: 0 15px;
+  color: #61428a;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.event-form__submit {
+  border-color: transparent;
+  background: linear-gradient(105deg, #6335ad, #8250c8);
+  color: #fff;
+  box-shadow: 0 7px 16px rgba(105, 59, 174, 0.16);
+}
+
+.event-form__submit:hover:not(:disabled) {
+  background: linear-gradient(105deg, #562c9e, #7543bd);
+}
+
+.event-form__submit:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.event-form__cancel:focus-visible,
+.event-form__submit:focus-visible {
+  outline: 3px solid #bba2e2;
+  outline-offset: 3px;
+}
+
+@media (max-width: 620px) {
+  .event-form__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .event-form__field--full {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .event-form__actions {
+    flex-direction: column-reverse;
+  }
+
+  .event-form__cancel,
+  .event-form__submit {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-form__field input,
+  .event-form__field select,
+  .event-form__field textarea {
+    transition: none;
+  }
+}
