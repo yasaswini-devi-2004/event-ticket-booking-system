@@ -18,12 +18,59 @@ export default function AdminDashboard() {
       </section>
 
       <nav aria-label="Dashboard quick links" className="admin-quick-links">
-        <Link className="admin-quick-link" to="/admin/events">
+        <Link
+          className="admin-quick-link tw-admin-surface hover:-translate-y-1 hover:border-violet-200 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2"
+          to="/admin/events"
+        >
+          <span aria-hidden="true" className="admin-quick-link__icon">
+            <svg fill="none" viewBox="0 0 24 24">
+              <rect
+                height="15"
+                rx="2.5"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                width="17"
+                x="3.5"
+                y="5.5"
+              />
+              <path
+                d="M7.5 3.5v4m9-4v4m-13 3h17"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeWidth="1.7"
+              />
+              <path
+                d="M8 14h3m-3 3h8"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeWidth="1.7"
+              />
+            </svg>
+          </span>
+          <span aria-hidden="true" className="admin-quick-link__arrow">
+            ↗
+          </span>
           <span className="admin-quick-link__eyebrow">EVENT WORKSPACE</span>
           <strong>Manage Events</strong>
           <span>Review your listings and availability.</span>
         </Link>
-        <Link className="admin-quick-link" to="/admin/events/new">
+        <Link
+          className="admin-quick-link tw-admin-surface hover:-translate-y-1 hover:border-violet-200 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2"
+          to="/admin/events/new"
+        >
+          <span aria-hidden="true" className="admin-quick-link__icon">
+            <svg fill="none" viewBox="0 0 24 24">
+              <path
+                d="M12 5v14m-7-7h14"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeWidth="2"
+              />
+            </svg>
+          </span>
+          <span aria-hidden="true" className="admin-quick-link__arrow">
+            ↗
+          </span>
           <span className="admin-quick-link__eyebrow">GET STARTED</span>
           <strong>Create Event</strong>
           <span>Publish a new experience for your guests.</span>

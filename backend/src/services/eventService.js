@@ -12,7 +12,7 @@ const MANAGEABLE_EVENT_COLUMNS =
   "id, event_code, title, category, venue, starts_at, ends_at, ticket_price, capacity, tickets_sold, is_published, is_available";
 
 const UPDATE_COLUMNS = {
-  eventCode: "event_code",
+  event_code: "event_code",
   title: "title",
   category: "category",
   description: "description",
@@ -90,6 +90,12 @@ export async function createEvent(data) {
       error.constraint === "events_event_code_unique"
     ) {
       throw new EventConflictError("Event code already exists");
+    }
+    if (
+      error.code === "23514" &&
+      error.constraint === "events_category_valid"
+    ) {
+      throw new EventDataConflictError("category must be a supported category");
     }
     throw error;
   }
@@ -175,6 +181,32 @@ export async function setEventAvailability(eventId, isAvailable) {
      RETURNING ${EVENT_COLUMNS}`,
     [eventId, isAvailable],
   );
+
+  if (!result.rows[0]) {
+    throw new EventNotFoundError();
+  }
+
+  return result.rows[0];
+}
+
+export async function addEventSeats(eventId, seats) {
+  let result;
+  try {
+    result = await pool.query(
+      `UPDATE events
+       SET capacity = capacity + $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2 AND deleted_at IS NULL
+       RETURNING ${EVENT_COLUMNS}`,
+      [seats, eventId],
+    );
+  } catch (error) {
+    if (error.code === "22003") {
+      throw new EventConflictError(
+        "Additional seats would exceed the maximum event capacity limit",
+      );
+    }
+    throw error;
+  }
 
   if (!result.rows[0]) {
     throw new EventNotFoundError();

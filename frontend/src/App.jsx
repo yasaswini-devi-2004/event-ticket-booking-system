@@ -16,6 +16,7 @@ import AdminLayout from './pages/admin/AdminLayout.jsx';
 import AdminDashboard from './pages/admin/AdminDashboard.jsx';
 import ManageEvents from './pages/admin/ManageEvents.jsx';
 import CreateEvent from './pages/admin/CreateEvent.jsx';
+import EditEvent from './pages/admin/EditEvent.jsx';
 import { AuthProvider } from './context/AuthProvider.jsx';
 import { useAuth } from './context/useAuth.js';
 
@@ -203,6 +204,7 @@ export function AppRoutes() {
       >
         <Route element={<AdminDashboard />} index />
         <Route element={<CreateEvent />} path="events/new" />
+        <Route element={<EditEvent />} path="events/:eventId/edit" />
         <Route element={<ManageEvents />} path="events" />
         <Route element={<Navigate replace to="/admin" />} path="*" />
       </Route>

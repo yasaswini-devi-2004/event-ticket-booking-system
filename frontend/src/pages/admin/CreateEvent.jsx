@@ -18,8 +18,24 @@ export default function CreateEvent() {
   return (
     <main className="manage-events">
       <header className="create-event__heading">
-        <Link className="create-event__back" to="/admin/events">
-          Back to Manage Events
+        <Link
+          className="create-event__back tw-admin-control"
+          to="/admin/events"
+        >
+          <svg
+            aria-hidden="true"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M19 12H5m0 0 7 7m-7-7 7-7"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="1.8"
+            />
+          </svg>
+          <span>Back to Manage Events</span>
         </Link>
         <p className="admin-eyebrow">EVENT WORKSPACE</p>
         <h1>Create Event</h1>

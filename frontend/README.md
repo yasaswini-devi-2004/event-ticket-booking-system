@@ -15,6 +15,25 @@ CSRF cookie in the `X-CSRF-Token` header for state-changing requests.
 For deployments, configure the backend `FRONTEND_ORIGIN` to the exact frontend
 origin and serve the frontend and API over HTTPS.
 
+## Styling with Tailwind CSS
+
+Tailwind CSS 4.3.5 is integrated through the official Vite plugin in
+`vite.config.js` and imported in `src/index.css`. Tailwind v4 scans the source
+automatically, so no separate Tailwind config file is required.
+
+Use utilities directly in JSX, for example:
+
+```jsx
+<button className="rounded-xl bg-violet-700 px-4 py-2 text-white hover:bg-violet-800">
+  Save
+</button>
+```
+
+Reusable admin patterns such as `tw-admin-control` and `tw-admin-surface` are
+defined with `@apply` in `src/index.css`. Reuse those patterns or add utilities
+as needed; keep component CSS for complex styles and responsive behavior that
+is clearer as a dedicated rule.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

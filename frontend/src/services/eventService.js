@@ -15,3 +15,26 @@ export async function createAdminEvent(eventData) {
     body: eventData,
   });
 }
+
+export async function updateAdminEvent(eventId, eventData) {
+  return apiRequest(`/api/events/${encodeURIComponent(eventId)}`, {
+    method: 'PATCH',
+    body: eventData,
+  });
+}
+
+export async function deleteAdminEvent(eventId) {
+  return apiRequest(`/api/events/${encodeURIComponent(eventId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function addAdminEventSeats(eventId, seats) {
+  return apiRequest(
+    `/api/events/${encodeURIComponent(eventId)}/add-seats`,
+    {
+      method: 'POST',
+      body: { seats },
+    },
+  );
+}

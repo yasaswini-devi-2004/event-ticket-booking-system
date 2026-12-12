@@ -1,12 +1,24 @@
 // Tests Manage Events loading, filtering, empty/error states, and table actions.
-import { render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ManageEvents from '../pages/admin/ManageEvents.jsx';
-import { listAdminEvents } from '../services/eventService.js';
+import {
+  addAdminEventSeats,
+  deleteAdminEvent,
+  listAdminEvents,
+} from '../services/eventService.js';
 
 vi.mock('../services/eventService.js', () => ({
+  addAdminEventSeats: vi.fn(),
+  deleteAdminEvent: vi.fn(),
   listAdminEvents: vi.fn(),
 }));
 
@@ -39,9 +51,9 @@ const events = [
   },
 ];
 
-function renderManageEvents() {
+function renderManageEvents(initialEntries = ['/admin/events']) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={initialEntries}>
       <ManageEvents />
     </MemoryRouter>,
   );
@@ -51,6 +63,8 @@ describe('ManageEvents', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     listAdminEvents.mockResolvedValue(events);
+    deleteAdminEvent.mockResolvedValue(null);
+    addAdminEventSeats.mockResolvedValue(null);
   });
 
   it('renders all event table columns and retrieved event details', async () => {
@@ -66,7 +80,7 @@ describe('ManageEvents', () => {
       'Venue',
       'Category',
       'Event Date and Time',
-      'Ticket Price',
+      'Ticket Price (₹)',
       'Total Seats',
       'Available Seats',
       'Availability',
@@ -81,14 +95,17 @@ describe('ManageEvents', () => {
     expect(eventRow).toHaveTextContent('EVT-000012');
     expect(eventRow).toHaveTextContent('Riverside Park');
     expect(eventRow).toHaveTextContent('Music');
-    expect(eventRow).toHaveTextContent('45.00');
+    expect(eventRow).toHaveTextContent('₹45.00');
     expect(eventRow).toHaveTextContent('500');
     expect(eventRow).toHaveTextContent('375');
     expect(eventRow).toHaveTextContent(/published/i);
     expect(eventRow).toHaveTextContent(/available/i);
+    expect(
+      within(table).getByRole('row', { name: /comedy night/i }),
+    ).not.toHaveTextContent(/\bdraft\b/i);
   });
 
-  it('offers create and disabled future edit, delete, and seat actions', async () => {
+  it('offers edit, delete, and add seats actions for each event', async () => {
     renderManageEvents();
 
     const eventRow = await screen.findByRole('row', { name: /summer sounds/i });
@@ -96,14 +113,287 @@ describe('ManageEvents', () => {
       screen.getByRole('link', { name: /create event/i }),
     ).toHaveAttribute('href', '/admin/events/new');
     expect(
-      within(eventRow).getByRole('button', { name: /edit summer sounds/i }),
-    ).toBeDisabled();
+      screen.getByRole('link', { name: /create event/i }),
+    ).toHaveClass('tw-admin-control');
+    expect(
+      within(eventRow).getByRole('link', { name: /edit summer sounds/i }),
+    ).toHaveAttribute('href', '/admin/events/12/edit');
     expect(
       within(eventRow).getByRole('button', { name: /delete summer sounds/i }),
-    ).toBeDisabled();
+    ).toBeEnabled();
     expect(
       within(eventRow).getByRole('button', { name: /add seats to summer sounds/i }),
-    ).toBeDisabled();
+    ).toBeEnabled();
+  });
+
+  it('shows the seat summary and capacity preview, and allows cancellation', async () => {
+    const user = userEvent.setup();
+    renderManageEvents();
+    const eventRow = await screen.findByRole('row', { name: /summer sounds/i });
+
+    await user.click(
+      within(eventRow).getByRole('button', { name: /add seats to summer sounds/i }),
+    );
+
+    const dialog = screen.getByRole('dialog', {
+      name: /add seats to summer sounds/i,
+    });
+    expect(dialog).toHaveTextContent('Current total capacity500');
+    expect(dialog).toHaveTextContent('Tickets sold125');
+    expect(dialog).toHaveTextContent('Available seats375');
+    const input = within(dialog).getByRole('spinbutton', {
+      name: /additional seats/i,
+    });
+    await user.type(input, '50');
+    expect(dialog).toHaveTextContent('New total capacity550');
+
+    await user.click(within(dialog).getByRole('button', { name: /cancel/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(addAdminEventSeats).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid additional seat counts without calling the API', async () => {
+    const user = userEvent.setup();
+    renderManageEvents();
+    const eventRow = await screen.findByRole('row', { name: /summer sounds/i });
+
+    await user.click(
+      within(eventRow).getByRole('button', { name: /add seats to summer sounds/i }),
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: /add seats to summer sounds/i,
+    });
+    await user.type(
+      within(dialog).getByRole('spinbutton', { name: /additional seats/i }),
+      '1.5',
+    );
+    await user.click(within(dialog).getByRole('button', { name: /^add seats$/i }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      /positive whole number/i,
+    );
+    expect(addAdminEventSeats).not.toHaveBeenCalled();
+  });
+
+  it('adds seats once, shows loading, and refreshes the event list', async () => {
+    const user = userEvent.setup();
+    let resolveAddSeats;
+    const updatedEvent = { ...events[0], capacity: 550 };
+    listAdminEvents
+      .mockResolvedValueOnce(events)
+      .mockResolvedValueOnce([updatedEvent, events[1]]);
+    addAdminEventSeats.mockReturnValue(
+      new Promise((resolve) => {
+        resolveAddSeats = resolve;
+      }),
+    );
+    renderManageEvents();
+    const eventRow = await screen.findByRole('row', { name: /summer sounds/i });
+
+    await user.click(
+      within(eventRow).getByRole('button', { name: /add seats to summer sounds/i }),
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: /add seats to summer sounds/i,
+    });
+    await user.type(
+      within(dialog).getByRole('spinbutton', { name: /additional seats/i }),
+      '50',
+    );
+    const addButton = within(dialog).getByRole('button', {
+      name: /^add seats$/i,
+    });
+    await user.click(addButton);
+    await user.click(addButton);
+
+    expect(addButton).toBeDisabled();
+    expect(addButton).toHaveTextContent(/adding/i);
+    expect(addAdminEventSeats).toHaveBeenCalledOnce();
+    expect(addAdminEventSeats).toHaveBeenCalledWith('12', 50);
+
+    resolveAddSeats({ event: updatedEvent });
+
+    const successToast = await screen.findByText(
+      /50 seats added to summer sounds successfully/i,
+    );
+    expect(successToast).toBeVisible();
+    expect(successToast).toHaveClass('manage-events__toast');
+    expect(
+      await screen.findByRole('row', { name: /summer sounds/i }),
+    ).toHaveTextContent('550');
+    expect(listAdminEvents).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the add seats dialog open and displays API errors', async () => {
+    const user = userEvent.setup();
+    addAdminEventSeats.mockRejectedValueOnce(new Error('Service unavailable'));
+    renderManageEvents();
+    const eventRow = await screen.findByRole('row', { name: /summer sounds/i });
+
+    await user.click(
+      within(eventRow).getByRole('button', { name: /add seats to summer sounds/i }),
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: /add seats to summer sounds/i,
+    });
+    await user.type(
+      within(dialog).getByRole('spinbutton', { name: /additional seats/i }),
+      '50',
+    );
+    await user.click(
+      within(dialog).getByRole('button', { name: /^add seats$/i }),
+    );
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      /service unavailable/i,
+    );
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(listAdminEvents).toHaveBeenCalledOnce();
+  });
+
+  it('offers re-login when the add seats request has an expired session', async () => {
+    const user = userEvent.setup();
+    const unauthorizedError = new Error('Unauthorized');
+    unauthorizedError.status = 401;
+    addAdminEventSeats.mockRejectedValueOnce(unauthorizedError);
+    renderManageEvents();
+    const eventRow = await screen.findByRole('row', { name: /summer sounds/i });
+
+    await user.click(
+      within(eventRow).getByRole('button', { name: /add seats to summer sounds/i }),
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: /add seats to summer sounds/i,
+    });
+    await user.type(
+      within(dialog).getByRole('spinbutton', { name: /additional seats/i }),
+      '50',
+    );
+    await user.click(
+      within(dialog).getByRole('button', { name: /^add seats$/i }),
+    );
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent(/session.*log in again/i);
+    expect(
+      within(alert).getByRole('link', { name: /log in again/i }),
+    ).toHaveAttribute('href', '/login');
+  });
+
+  it('shows an event-specific confirmation and does not delete when cancelled', async () => {
+    const user = userEvent.setup();
+    renderManageEvents();
+    const eventRow = await screen.findByRole('row', { name: /summer sounds/i });
+
+    await user.click(
+      within(eventRow).getByRole('button', { name: /delete summer sounds/i }),
+    );
+
+    const dialog = screen.getByRole('dialog', { name: /delete event/i });
+    expect(dialog).toHaveTextContent('Summer Sounds');
+    expect(dialog).toHaveTextContent(/existing bookings will be kept/i);
+    await user.click(within(dialog).getByRole('button', { name: /cancel/i }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(deleteAdminEvent).not.toHaveBeenCalled();
+  });
+
+  it('deletes after confirmation, prevents duplicate requests, and refreshes the list', async () => {
+    const user = userEvent.setup();
+    let resolveDelete;
+    listAdminEvents
+      .mockResolvedValueOnce(events)
+      .mockResolvedValueOnce([events[1]]);
+    deleteAdminEvent.mockReturnValue(
+      new Promise((resolve) => {
+        resolveDelete = resolve;
+      }),
+    );
+    renderManageEvents();
+    const eventRow = await screen.findByRole('row', { name: /summer sounds/i });
+
+    await user.click(
+      within(eventRow).getByRole('button', { name: /delete summer sounds/i }),
+    );
+    const confirmButton = within(
+      screen.getByRole('dialog', { name: /delete event/i }),
+    ).getByRole('button', { name: /confirm delete/i });
+    await user.click(confirmButton);
+
+    expect(confirmButton).toBeDisabled();
+    expect(confirmButton).toHaveTextContent(/deleting/i);
+    expect(deleteAdminEvent).toHaveBeenCalledOnce();
+    expect(deleteAdminEvent).toHaveBeenCalledWith('12');
+
+    resolveDelete();
+
+    expect(
+      await screen.findByText(/summer sounds was deleted successfully/i),
+    ).toBeVisible();
+    expect(await screen.findByRole('row', { name: /comedy night/i })).toBeVisible();
+    expect(
+      screen.queryByRole('row', { name: /summer sounds/i }),
+    ).not.toBeInTheDocument();
+    expect(listAdminEvents).toHaveBeenCalledTimes(2);
+  });
+
+  it('automatically dismisses delete success messages after seven seconds', async () => {
+    vi.useFakeTimers();
+    const view = renderManageEvents();
+
+    try {
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /delete summer sounds/i }),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: /confirm delete/i }),
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(
+        screen.getByText('Summer Sounds was deleted successfully.'),
+      ).toBeVisible();
+
+      await act(async () => {
+        vi.advanceTimersByTime(7000);
+      });
+      expect(
+        screen.queryByText('Summer Sounds was deleted successfully.'),
+      ).not.toBeInTheDocument();
+    } finally {
+      view.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the confirmation open and displays API errors', async () => {
+    const user = userEvent.setup();
+    deleteAdminEvent.mockRejectedValueOnce(new Error('Service unavailable'));
+    renderManageEvents();
+    const eventRow = await screen.findByRole('row', { name: /summer sounds/i });
+
+    await user.click(
+      within(eventRow).getByRole('button', { name: /delete summer sounds/i }),
+    );
+    const dialog = screen.getByRole('dialog', { name: /delete event/i });
+    await user.click(
+      within(dialog).getByRole('button', { name: /confirm delete/i }),
+    );
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      /service unavailable/i,
+    );
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(listAdminEvents).toHaveBeenCalledOnce();
   });
 
   it('shows a loading state while retrieving events', () => {
@@ -135,6 +425,44 @@ describe('ManageEvents', () => {
     await user.click(screen.getByRole('button', { name: /retry/i }));
 
     expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+
+  it('automatically dismisses success messages after seven seconds', async () => {
+    vi.useFakeTimers();
+    const view = renderManageEvents([
+      {
+        pathname: '/admin/events',
+        state: { success: 'Event updated successfully.' },
+      },
+    ]);
+
+    try {
+      expect(screen.getByText('Event updated successfully.')).toBeVisible();
+
+      await act(async () => {
+        vi.advanceTimersByTime(7000);
+      });
+
+      expect(
+        screen.queryByText('Event updated successfully.'),
+      ).not.toBeInTheDocument();
+    } finally {
+      view.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows event creation success in a bottom-right toast', () => {
+    renderManageEvents([
+      {
+        pathname: '/admin/events',
+        state: { success: 'Event created successfully.' },
+      },
+    ]);
+
+    const toast = screen.getByText('Event created successfully.');
+    expect(toast).toHaveTextContent('Event created successfully.');
+    expect(toast).toHaveClass('manage-events__toast');
   });
 
   it('searches by event name or event code', async () => {

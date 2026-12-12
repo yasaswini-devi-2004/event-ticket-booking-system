@@ -93,10 +93,14 @@ describe("booking routes", () => {
 
     expect(response.status).toBe(201);
     expect(response.body.booking.user_id).toBe(7);
+    expect(client.query.mock.calls[1][0]).toMatch(/FOR UPDATE/i);
     const [insertSql, values] = client.query.mock.calls[2];
     expect(insertSql).toMatch(/INSERT INTO bookings/i);
     expect(insertSql).toMatch(/VALUES\s*\(\$1/i);
     expect(values[0]).toBe(7);
+    expect(client.query.mock.calls[3][0]).toMatch(
+      /tickets_sold\s*=\s*tickets_sold\s*\+\s*\$1/i,
+    );
     expect(client.query).toHaveBeenLastCalledWith("COMMIT");
     expect(client.release).toHaveBeenCalledOnce();
   });

@@ -1,6 +1,7 @@
 // Exposes public event browsing and ADMIN-only event management routes.
 import { Router } from "express";
 import {
+  addSeats,
   create,
   getEvent,
   listAdminEvents,
@@ -24,6 +25,13 @@ router.post(
   csrfProtection,
   authorizeRole("ADMIN"),
   create,
+);
+router.post(
+  "/:eventId/add-seats",
+  authMiddleware,
+  csrfProtection,
+  authorizeRole("ADMIN"),
+  addSeats,
 );
 router.patch(
   "/:eventId/availability",

@@ -7,3 +7,12 @@ export function getEventCode(event) {
     `EVT-${String(event.id).padStart(6, '0')}`
   );
 }
+
+export function getAvailableSeats(event) {
+  const capacity = Number(event.capacity);
+  const sold = Number(event.tickets_sold || 0);
+  if (!Number.isFinite(capacity) || !Number.isFinite(sold)) {
+    return '—';
+  }
+  return Math.max(capacity - sold, 0);
+}

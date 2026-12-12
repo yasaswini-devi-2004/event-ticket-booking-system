@@ -5,6 +5,7 @@ import {
   EventNotFoundError,
 } from "../services/eventErrors.js";
 import {
+  addEventSeats,
   createEvent,
   deleteEvent,
   getPublishedEvent,
@@ -15,6 +16,7 @@ import {
 } from "../services/eventService.js";
 import {
   isValidId,
+  validateAddSeatsInput,
   validateAvailabilityInput,
   validateEventInput,
 } from "../validators/eventValidation.js";
@@ -112,6 +114,24 @@ export async function setAvailability(req, res) {
       req.params.eventId,
       data.isAvailable,
     );
+    return res.status(200).json({ event });
+  } catch (serviceError) {
+    return handleEventError(res, serviceError);
+  }
+}
+
+export async function addSeats(req, res) {
+  if (!isValidId(req.params.eventId)) {
+    return res.status(400).json({ message: "Invalid event ID" });
+  }
+
+  const { data, error } = validateAddSeatsInput(req.body);
+  if (error) {
+    return res.status(400).json({ message: error });
+  }
+
+  try {
+    const event = await addEventSeats(req.params.eventId, data.seats);
     return res.status(200).json({ event });
   } catch (serviceError) {
     return handleEventError(res, serviceError);

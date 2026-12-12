@@ -11,6 +11,7 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import pool from "../config/db.js";
 import app from "../app.js";
+import { createCsrfToken } from "../security/authCookies.js";
 
 vi.mock("../config/db.js", () => ({
   default: {
@@ -177,6 +178,22 @@ describe("event routes", () => {
     expect(response.body.message).toMatch(/event code already exists/i);
   });
 
+  it("returns a clear category error for a database category constraint violation", async () => {
+    const authorization = authenticateAs("ADMIN");
+    pool.query.mockRejectedValueOnce({
+      code: "23514",
+      constraint: "events_category_valid",
+    });
+
+    const response = await request(app)
+      .post("/api/events")
+      .set("Authorization", authorization)
+      .send(eventData);
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toMatch(/category/i);
+  });
+
   it("rejects categories outside the supported category list", async () => {
     const authorization = authenticateAs("ADMIN");
 
@@ -189,6 +206,25 @@ describe("event routes", () => {
     expect(response.body.message).toMatch(/category/i);
     expect(pool.query).toHaveBeenCalledOnce();
   });
+
+  it.each(["Skit", "Workshops"])(
+    "allows the %s event category",
+    async (category) => {
+      const authorization = authenticateAs("ADMIN");
+      pool.query.mockResolvedValueOnce({
+        rows: [{ ...eventRow, category }],
+      });
+
+      const response = await request(app)
+        .post("/api/events")
+        .set("Authorization", authorization)
+        .send({ ...eventData, category });
+
+      expect(response.status).toBe(201);
+      expect(response.body.event.category).toBe(category);
+      expect(pool.query.mock.calls[1][1]).toContain(category);
+    },
+  );
 
   it("rejects event start times in the past", async () => {
     const authorization = authenticateAs("ADMIN");
@@ -251,6 +287,64 @@ describe("event routes", () => {
     expect(response.body.event.title).toBe("Updated Event");
   });
 
+  it("updates the full event form payload using valid database columns", async () => {
+    const authorization = authenticateAs("ADMIN");
+    pool.query.mockResolvedValueOnce({ rows: [eventRow] });
+
+    const response = await request(app)
+      .patch("/api/events/3")
+      .set("Authorization", authorization)
+      .send(eventData);
+
+    expect(response.status).toBe(200);
+    const updateQuery = pool.query.mock.calls[1][0];
+    expect(updateQuery).toMatch(/event_code\s*=\s*\$2/i);
+    expect(updateQuery).not.toMatch(/undefined\s*=/i);
+    expect(pool.query.mock.calls[1][1][1]).toBe(eventData.eventCode);
+  });
+
+  it("validates event update fields before writing", async () => {
+    const authorization = authenticateAs("ADMIN");
+
+    const response = await request(app)
+      .patch("/api/events/3")
+      .set("Authorization", authorization)
+      .send({ title: "   " });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toMatch(/title/i);
+    expect(pool.query).toHaveBeenCalledOnce();
+  });
+
+  it("rejects an event update with a start time in the past", async () => {
+    const authorization = authenticateAs("ADMIN");
+    const startsAt = new Date(Date.now() - 60_000).toISOString();
+
+    const response = await request(app)
+      .patch("/api/events/3")
+      .set("Authorization", authorization)
+      .send({ startsAt });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toMatch(/startsAt.*future|past/i);
+    expect(pool.query).toHaveBeenCalledOnce();
+  });
+
+  it("rejects a capacity reduction below tickets already sold", async () => {
+    const authorization = authenticateAs("ADMIN");
+    pool.query
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ id: 3, tickets_sold: 12 }] });
+
+    const response = await request(app)
+      .patch("/api/events/3")
+      .set("Authorization", authorization)
+      .send({ capacity: 10 });
+
+    expect(response.status).toBe(409);
+    expect(response.body.message).toMatch(/capacity cannot be lower than tickets already sold/i);
+  });
+
   it("rejects event updates by a USER", async () => {
     const authorization = authenticateAs("USER");
 
@@ -272,6 +366,37 @@ describe("event routes", () => {
       .set("Authorization", authorization);
 
     expect(response.status).toBe(204);
+    const deleteQuery = pool.query.mock.calls[1][0];
+    expect(deleteQuery).toMatch(/UPDATE events/i);
+    expect(deleteQuery).toMatch(/deleted_at\s*=\s*CURRENT_TIMESTAMP/i);
+    expect(deleteQuery).not.toMatch(/DELETE\s+FROM/i);
+  });
+
+  it("preserves events with booking references by using a soft delete", async () => {
+    const authorization = authenticateAs("ADMIN");
+    pool.query.mockResolvedValueOnce({ rows: [{ id: 3 }] });
+
+    const response = await request(app)
+      .delete("/api/events/3")
+      .set("Authorization", authorization);
+
+    expect(response.status).toBe(204);
+    expect(pool.query).toHaveBeenCalledTimes(2);
+    expect(pool.query.mock.calls[1][0]).toMatch(/is_published\s*=\s*FALSE/i);
+    expect(pool.query.mock.calls[1][0]).toMatch(/is_available\s*=\s*FALSE/i);
+    expect(pool.query.mock.calls[1][0]).not.toMatch(/DELETE\s+FROM\s+bookings/i);
+  });
+
+  it("returns not found when the event does not exist", async () => {
+    const authorization = authenticateAs("ADMIN");
+    pool.query.mockResolvedValueOnce({ rows: [] });
+
+    const response = await request(app)
+      .delete("/api/events/999")
+      .set("Authorization", authorization);
+
+    expect(response.status).toBe(404);
+    expect(response.body.message).toMatch(/event not found/i);
   });
 
   it("rejects event deletion by a USER", async () => {
@@ -283,6 +408,140 @@ describe("event routes", () => {
 
     expect(response.status).toBe(403);
     expect(pool.query).toHaveBeenCalledOnce();
+  });
+
+  it("rejects event deletion without authentication", async () => {
+    const response = await request(app).delete("/api/events/3");
+
+    expect(response.status).toBe(401);
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+
+  it("allows an ADMIN to add seats without changing tickets already sold", async () => {
+    const authorization = authenticateAs("ADMIN");
+    const updatedEvent = {
+      ...eventRow,
+      capacity: 150,
+      tickets_sold: 23,
+    };
+    pool.query.mockResolvedValueOnce({ rows: [updatedEvent] });
+
+    const response = await request(app)
+      .post("/api/events/3/add-seats")
+      .set("Authorization", authorization)
+      .send({ seats: 50 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.event).toEqual(updatedEvent);
+    const [updateQuery, values] = pool.query.mock.calls[1];
+    expect(updateQuery).toMatch(/capacity\s*=\s*capacity\s*\+\s*\$1/i);
+    expect(updateQuery).not.toMatch(/tickets_sold\s*=/i);
+    expect(values).toEqual([50, "3"]);
+  });
+
+  it("allows a cookie-authenticated ADMIN to add seats with a valid CSRF token", async () => {
+    const accessToken = jwt.sign({ userId: 7 }, JWT_SECRET, {
+      expiresIn: "1h",
+    });
+    const csrfToken = createCsrfToken();
+    const updatedEvent = { ...eventRow, capacity: 150 };
+    pool.query
+      .mockResolvedValueOnce({
+        rows: [{ id: 7, email: "admin@example.com", role: "ADMIN" }],
+      })
+      .mockResolvedValueOnce({ rows: [updatedEvent] });
+
+    const response = await request(app)
+      .post("/api/events/3/add-seats")
+      .set("Cookie", `access_token=${accessToken}; csrf_token=${csrfToken}`)
+      .set("X-CSRF-Token", csrfToken)
+      .send({ seats: 50 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.event.capacity).toBe(150);
+    expect(pool.query).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["missing", {}],
+    ["zero", { seats: 0 }],
+    ["negative", { seats: -1 }],
+    ["decimal", { seats: 1.5 }],
+    ["string", { seats: "5" }],
+    ["null", { seats: null }],
+    ["outside the PostgreSQL INTEGER range", { seats: 2147483648 }],
+    ["with extra fields", { seats: 5, capacity: 100 }],
+  ])("rejects %s additional seats", async (_inputName, body) => {
+    const authorization = authenticateAs("ADMIN");
+
+    const response = await request(app)
+      .post("/api/events/3/add-seats")
+      .set("Authorization", authorization)
+      .send(body);
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toMatch(/seats/i);
+    expect(pool.query).toHaveBeenCalledOnce();
+  });
+
+  it("returns not found when adding seats to a nonexistent event", async () => {
+    const authorization = authenticateAs("ADMIN");
+    pool.query.mockResolvedValueOnce({ rows: [] });
+
+    const response = await request(app)
+      .post("/api/events/999/add-seats")
+      .set("Authorization", authorization)
+      .send({ seats: 50 });
+
+    expect(response.status).toBe(404);
+    expect(response.body.message).toMatch(/event not found/i);
+  });
+
+  it("rejects adding seats by a USER", async () => {
+    const authorization = authenticateAs("USER");
+
+    const response = await request(app)
+      .post("/api/events/3/add-seats")
+      .set("Authorization", authorization)
+      .send({ seats: 50 });
+
+    expect(response.status).toBe(403);
+    expect(pool.query).toHaveBeenCalledOnce();
+  });
+
+  it("rejects adding seats without authentication", async () => {
+    const response = await request(app)
+      .post("/api/events/3/add-seats")
+      .send({ seats: 50 });
+
+    expect(response.status).toBe(401);
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid event ID when adding seats", async () => {
+    const authorization = authenticateAs("ADMIN");
+
+    const response = await request(app)
+      .post("/api/events/not-an-id/add-seats")
+      .set("Authorization", authorization)
+      .send({ seats: 50 });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toMatch(/event id/i);
+    expect(pool.query).toHaveBeenCalledOnce();
+  });
+
+  it("rejects an addition that exceeds the PostgreSQL capacity limit", async () => {
+    const authorization = authenticateAs("ADMIN");
+    pool.query.mockRejectedValueOnce({ code: "22003" });
+
+    const response = await request(app)
+      .post("/api/events/3/add-seats")
+      .set("Authorization", authorization)
+      .send({ seats: 50 });
+
+    expect(response.status).toBe(409);
+    expect(response.body.message).toMatch(/capacity limit/i);
   });
 
   it("allows only ADMIN to manage event availability", async () => {

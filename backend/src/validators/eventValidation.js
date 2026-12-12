@@ -20,6 +20,8 @@ const EVENT_CATEGORIES = [
   "Sports",
   "Theatre",
   "Festival",
+  "Skit",
+  "Workshops",
   "Other",
 ];
 
@@ -145,7 +147,6 @@ export function validateEventInput(body, { partial = false } = {}) {
   }
 
   if (
-    !partial &&
     data.starts_at &&
     new Date(data.starts_at).getTime() <= Date.now()
   ) {
@@ -218,4 +219,21 @@ export function validateAvailabilityInput(body) {
   }
 
   return { data: { isAvailable: body.isAvailable }, error: null };
+}
+
+export function validateAddSeatsInput(body) {
+  if (
+    !isObject(body) ||
+    Object.keys(body).length !== 1 ||
+    !Number.isInteger(body.seats) ||
+    body.seats < 1 ||
+    body.seats > 2147483647
+  ) {
+    return {
+      data: null,
+      error: "seats must be a positive whole number",
+    };
+  }
+
+  return { data: { seats: body.seats }, error: null };
 }

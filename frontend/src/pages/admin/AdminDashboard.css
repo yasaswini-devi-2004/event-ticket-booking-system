@@ -44,24 +44,25 @@
 
 .admin-sidebar__brand {
   display: flex;
-  align-items: center;
-  gap: 11px;
-  margin: 0 8px 43px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  margin: 0 0 36px;
+  overflow: hidden;
+  border: 1px solid #252341;
+  border-radius: 14px;
+  background: #090a28;
+  padding: 6px;
   color: var(--admin-ink);
   text-decoration: none;
+  box-shadow: 0 8px 22px rgb(20 14 42 / 10%);
 }
 
-.admin-sidebar__brand-mark {
-  display: grid;
-  width: 39px;
-  height: 39px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 12px;
-  background: linear-gradient(140deg, #6335ad, #9868d1);
-  color: #fff;
-  font-size: 19px;
-  font-weight: 750;
+.admin-sidebar__brand-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 9px;
 }
 
 .admin-sidebar__brand-copy,
@@ -71,48 +72,71 @@
   flex-direction: column;
 }
 
-.admin-sidebar__brand-copy strong {
-  font-size: 14px;
-  letter-spacing: -0.3px;
-}
-
 .admin-sidebar__brand-copy small {
-  margin-top: 2px;
-  color: #91899e;
+  margin: 0;
+  color: #d7c8f2;
   font-size: 9px;
   font-weight: 750;
-  letter-spacing: 1.3px;
+  letter-spacing: 1.5px;
+}
+
+.admin-sidebar__brand-copy {
+  align-items: flex-start;
+  padding: 8px 9px 5px;
 }
 
 .admin-sidebar__nav {
   display: flex;
+  align-items: stretch;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+}
+
+.admin-sidebar__nav-label {
+  margin: 1px 11px 4px;
+  color: #a49aaa;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.55px;
 }
 
 .admin-sidebar__link {
   display: flex;
-  min-height: 47px;
-  box-sizing: border-box;
+  flex-direction: row;
   align-items: center;
+  justify-content: flex-start;
   gap: 12px;
-  border-radius: 11px;
+  width: 100%;
+  height: 64px;
+  min-height: 64px;
+  flex: 0 0 64px;
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  border-radius: 12px;
   padding: 0 12px;
   color: #726b7d;
-  font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
+  text-align: left;
   text-decoration: none;
-  transition: background-color 140ms ease, color 140ms ease;
+  white-space: nowrap;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
 }
 
-.admin-sidebar__link:hover {
-  background: #f8f5fc;
+.admin-sidebar__link:hover:not(.is-active) {
+  background: linear-gradient(110deg, #faf8fd, #f3eef9);
   color: var(--admin-purple);
 }
 
 .admin-sidebar__link.is-active {
-  background: #f1eafb;
-  color: #6537a9;
+  background: linear-gradient(112deg, #6335ad, #8051c2);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 8px 18px rgb(99 53 173 / 20%);
 }
 
 .admin-sidebar__link:focus-visible,
@@ -125,21 +149,56 @@
 }
 
 .admin-sidebar__link-mark {
-  display: grid;
-  width: 27px;
-  height: 27px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 8px;
-  background: #f4f1f8;
-  color: #81798d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  box-sizing: border-box;
+  position: static;
+  border: 1px solid #eee8f5;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #fbf9fd, #f1edf7);
+  color: #77628f;
   font-size: 11px;
   font-weight: 750;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.admin-sidebar__link-mark svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
+.admin-sidebar__link-label {
+  display: block;
+  position: static;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  align-self: center;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.admin-sidebar__link:hover:not(.is-active) .admin-sidebar__link-mark {
+  border-color: #e4d8f2;
+  background: #fff;
+  color: #7044b5;
 }
 
 .admin-sidebar__link.is-active .admin-sidebar__link-mark {
-  background: #fff;
-  color: #6537a9;
+  border-color: rgb(255 255 255 / 24%);
+  background: rgb(255 255 255 / 16%);
+  color: #fff;
+  box-shadow: inset 0 1px 2px rgb(31 18 55 / 12%);
 }
 
 .admin-sidebar__footer {
@@ -161,7 +220,7 @@
   min-height: 42px;
   border: 1px solid #e5deef;
   border-radius: 10px;
-  background: #fff;
+  background: linear-gradient(110deg, #fff, #faf7fd);
   padding: 0 13px;
   color: #61428a;
   cursor: pointer;
@@ -169,11 +228,13 @@
   font-size: 12px;
   font-weight: 700;
   text-align: left;
+  box-shadow: 0 4px 12px rgb(48 34 69 / 5%);
 }
 
 .admin-sidebar__logout:hover {
   border-color: #cbb8e2;
   background: #faf7fd;
+  box-shadow: 0 7px 16px rgb(48 34 69 / 10%);
 }
 
 .admin-sidebar__logout:focus-visible {
@@ -368,26 +429,17 @@
 }
 
 .admin-quick-link {
+  position: relative;
   display: flex;
-  min-height: 131px;
+  min-height: 160px;
   box-sizing: border-box;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: center;
-  gap: 7px;
-  border: 1px solid #eeeaf4;
-  border-radius: 15px;
-  background: #fff;
+  justify-content: flex-start;
+  gap: 8px;
   padding: 21px 23px;
   color: var(--admin-ink);
   text-decoration: none;
-  box-shadow: 0 6px 20px rgba(48, 34, 69, 0.035);
-  transition: border-color 140ms ease, transform 140ms ease;
-}
-
-.admin-quick-link:hover {
-  transform: translateY(-2px);
-  border-color: #d7c6ec;
 }
 
 .admin-quick-link__eyebrow {
@@ -400,6 +452,43 @@
 .admin-quick-link strong {
   font-size: 16px;
   font-weight: 700;
+}
+
+.admin-quick-link__icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  margin-bottom: 3px;
+  border: 1px solid #eee5fa;
+  border-radius: 11px;
+  background: #f5effc;
+  color: #7044b5;
+}
+
+.admin-quick-link__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.admin-quick-link__arrow {
+  position: absolute;
+  top: 21px;
+  right: 21px;
+  display: grid;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  border-radius: 50%;
+  background: #f7f4fb;
+  color: #8062a8;
+  font-size: 15px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.admin-quick-link:hover .admin-quick-link__arrow {
+  background: #7044b5;
+  color: #fff;
 }
 
 .admin-quick-link > span:last-child {
@@ -533,7 +622,7 @@
   }
 
   .admin-quick-link {
-    min-height: 112px;
+    min-height: 150px;
   }
 
   .admin-events-overview__heading {
@@ -546,6 +635,7 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-sidebar,
   .admin-sidebar__link,
+  .admin-sidebar__link-mark,
   .admin-main,
   .admin-quick-link {
     transition: none;

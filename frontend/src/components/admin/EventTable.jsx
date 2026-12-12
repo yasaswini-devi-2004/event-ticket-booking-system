@@ -1,5 +1,9 @@
-// Renders manageable event records and clearly marked, not-yet-active actions.
-import { getEventCode } from '../../utils/eventFormatters.js';
+// Renders manageable event records and event management actions.
+import { Link } from 'react-router-dom';
+import {
+  getAvailableSeats,
+  getEventCode,
+} from '../../utils/eventFormatters.js';
 
 function formatDateTime(value) {
   if (!value) {
@@ -25,39 +29,28 @@ function formatPrice(value) {
   return Number.isFinite(price) ? price.toFixed(2) : '—';
 }
 
-function getAvailableSeats(event) {
-  const capacity = Number(event.capacity);
-  const sold = Number(event.tickets_sold || 0);
-  if (!Number.isFinite(capacity) || !Number.isFinite(sold)) {
-    return '—';
-  }
-  return Math.max(capacity - sold, 0);
-}
+function EventActions({ event, onAddSeats, onDelete }) {
+  const eventName = event.title || event.name || 'Untitled event';
 
-function EventActions({ eventName }) {
   return (
     <div className="event-actions">
-      <button
+      <Link
         aria-label={`Edit ${eventName}`}
-        disabled
-        title="Event editing is not available yet"
-        type="button"
+        to={`/admin/events/${encodeURIComponent(event.id)}/edit`}
       >
         Edit
-      </button>
+      </Link>
       <button
         aria-label={`Delete ${eventName}`}
         className="event-actions__delete"
-        disabled
-        title="Event deletion is not available yet"
+        onClick={() => onDelete(event)}
         type="button"
       >
         Delete
       </button>
       <button
         aria-label={`Add seats to ${eventName}`}
-        disabled
-        title="Adding seats is not available yet"
+        onClick={() => onAddSeats(event)}
         type="button"
       >
         Add Seats
@@ -66,7 +59,7 @@ function EventActions({ eventName }) {
   );
 }
 
-export default function EventTable({ events }) {
+export default function EventTable({ events, onAddSeats, onDelete }) {
   return (
     <div
       aria-label="Events table"
@@ -84,7 +77,7 @@ export default function EventTable({ events }) {
             <th scope="col">Venue</th>
             <th scope="col">Category</th>
             <th scope="col">Event Date and Time</th>
-            <th scope="col">Ticket Price</th>
+            <th scope="col">Ticket Price (₹)</th>
             <th scope="col">Total Seats</th>
             <th scope="col">Available Seats</th>
             <th scope="col">Availability</th>
@@ -114,7 +107,7 @@ export default function EventTable({ events }) {
                     <span>to {formatDateTime(event.ends_at)}</span>
                   </span>
                 </td>
-                <td>{formatPrice(event.ticket_price)}</td>
+                <td>₹{formatPrice(event.ticket_price)}</td>
                 <td>{event.capacity ?? '—'}</td>
                 <td>{getAvailableSeats(event)}</td>
                 <td>
@@ -123,12 +116,16 @@ export default function EventTable({ events }) {
                   >
                     {event.is_available ? 'Available' : 'Unavailable'}
                   </span>
-                  <span className="event-publication">
-                    {event.is_published ? 'Published' : 'Draft'}
-                  </span>
+                  {event.is_published && (
+                    <span className="event-publication">Published</span>
+                  )}
                 </td>
                 <td>
-                  <EventActions eventName={eventName} />
+                  <EventActions
+                    event={event}
+                    onAddSeats={onAddSeats}
+                    onDelete={onDelete}
+                  />
                 </td>
               </tr>
             );

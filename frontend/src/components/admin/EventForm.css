@@ -3,11 +3,7 @@
   display: flex;
   flex-direction: column;
   gap: 23px;
-  border: 1px solid #eeeaf4;
-  border-radius: 15px;
-  background: #fff;
   padding: clamp(18px, 3vw, 29px);
-  box-shadow: 0 6px 20px rgba(48, 34, 69, 0.025);
 }
 
 .event-form__grid {
@@ -36,6 +32,11 @@
   font-weight: 450;
 }
 
+.event-form__field > label {
+  color: inherit;
+  font: inherit;
+}
+
 .event-form__field input,
 .event-form__field select,
 .event-form__field textarea {
@@ -52,6 +53,235 @@
   font-size: 12px;
   font-weight: 450;
   transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.event-form__datetime-control {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+
+.event-form__datetime-control input {
+  flex: 1;
+  min-width: 0;
+}
+
+.event-form__calendar-picker,
+.event-form__clock-picker {
+  position: relative;
+  flex: 0 0 43px;
+}
+
+.event-form__calendar-picker input[type='date'] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
+  padding: 0;
+  pointer-events: none;
+}
+
+.event-form__calendar-button,
+.event-form__clock-button {
+  display: grid;
+  width: 43px;
+  min-height: 43px;
+  place-items: center;
+  border: 1px solid #e6e2ec;
+  border-radius: 9px;
+  background: #fff;
+  color: #7044b5;
+  cursor: pointer;
+}
+
+.event-form__calendar-button:hover,
+.event-form__clock-button:hover {
+  border-color: #8051c7;
+  background: #faf7ff;
+}
+
+.event-form__calendar-button:focus-visible,
+.event-form__clock-button:focus-visible {
+  outline: 3px solid #bba2e2;
+  outline-offset: 2px;
+}
+
+.event-form__calendar-button svg,
+.event-form__clock-button svg {
+  width: 19px;
+  height: 19px;
+}
+
+.event-form__clock-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: 278px;
+  box-sizing: border-box;
+  border: 1px solid #e8e2ef;
+  border-radius: 14px;
+  background: #fff;
+  padding: 16px;
+  box-shadow: 0 16px 40px rgb(34 24 48 / 20%);
+}
+
+.event-form__clock-popover h3 {
+  margin: 0 0 12px;
+  color: #393346;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.event-form__clock-readout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin-bottom: 12px;
+  color: #393346;
+}
+
+.event-form__clock-readout > button {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  padding: 3px 5px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.event-form__clock-readout > button.is-selected {
+  background: #f1eafb;
+  color: #7044b5;
+}
+
+.event-form__clock-period {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 8px;
+}
+
+.event-form__clock-period button {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  padding: 2px 4px;
+  color: #716880;
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.event-form__clock-period button.is-selected {
+  background: #7044b5;
+  color: #fff;
+}
+
+.event-form__clock-face {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  max-width: 100%;
+  margin: 0 auto 13px;
+  border: 1px solid #e7e0f0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #faf8fd 0%, #f2edf9 100%);
+}
+
+.event-form__clock-hand {
+  position: absolute;
+  bottom: 50%;
+  left: 50%;
+  z-index: 1;
+  width: 2px;
+  height: 35%;
+  border-radius: 2px;
+  background: #9574c5;
+  transform-origin: bottom center;
+}
+
+.event-form__clock-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #7044b5;
+  transform: translate(-50%, -50%);
+}
+
+.event-form__clock-option {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #51495e;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  transform: translate(-50%, -50%);
+}
+
+.event-form__clock-option:hover,
+.event-form__clock-option.is-selected {
+  background: #7044b5;
+  color: #fff;
+}
+
+.event-form__clock-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+  border-top: 1px solid #f0edf4;
+  padding-top: 11px;
+}
+
+.event-form__clock-actions button {
+  min-height: 32px;
+  border: 1px solid #e6e2ec;
+  border-radius: 7px;
+  background: #fff;
+  padding: 0 11px;
+  color: #61428a;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.event-form__clock-actions button.is-primary {
+  border-color: #7044b5;
+  background: #7044b5;
+  color: #fff;
+}
+
+.event-form__field input[name='ticketPrice'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.event-form__field input[name='ticketPrice']::-webkit-inner-spin-button,
+.event-form__field input[name='ticketPrice']::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
 }
 
 .event-form__field textarea {
@@ -117,7 +347,6 @@
   border-color: transparent;
   background: linear-gradient(105deg, #6335ad, #8250c8);
   color: #fff;
-  box-shadow: 0 7px 16px rgba(105, 59, 174, 0.16);
 }
 
 .event-form__submit:hover:not(:disabled) {

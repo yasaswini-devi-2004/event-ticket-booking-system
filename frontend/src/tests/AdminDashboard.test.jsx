@@ -62,18 +62,45 @@ describe('AdminDashboard', () => {
       name: /admin navigation/i,
     });
 
+    expect(within(navigation).getByText('WORKSPACE')).toBeInTheDocument();
+    const dashboardLink = within(navigation).getByRole('link', {
+      name: /^dashboard$/i,
+    });
+    expect(dashboardLink).toHaveAttribute('href', '/admin');
+    for (const link of within(navigation).getAllByRole('link')) {
+      expect(link).toHaveClass(
+        'flex',
+        'flex-row',
+        'items-center',
+        'h-16',
+        'w-full',
+        'gap-3',
+        'whitespace-nowrap',
+      );
+      expect(
+        link.querySelector('.admin-sidebar__link-mark'),
+      ).toBeInTheDocument();
+      expect(
+        link.querySelector('.admin-sidebar__link-label'),
+      ).toBeInTheDocument();
+    }
     expect(
-      within(navigation).getByRole('link', { name: /^dashboard$/i }),
-    ).toHaveAttribute('href', '/admin');
+      dashboardLink.querySelector('.admin-sidebar__link-mark svg'),
+    ).toBeInTheDocument();
+    expect(
+      navigation.querySelector('.admin-sidebar__link-indicator'),
+    ).not.toBeInTheDocument();
     expect(
       within(navigation).getByRole('link', { name: /manage events/i }),
     ).toHaveAttribute('href', '/admin/events');
     expect(
       within(navigation).getByRole('link', { name: /create event/i }),
     ).toHaveAttribute('href', '/admin/events/new');
-    expect(
-      within(sidebar).getByRole('button', { name: /log out/i }),
-    ).toBeInTheDocument();
+    const logoutButton = within(sidebar).getByRole('button', {
+      name: /log out/i,
+    });
+    expect(logoutButton).toHaveClass('tw-admin-control');
+    expect(logoutButton.querySelector('svg')).toBeInTheDocument();
   });
 
   it('shows the admin profile in the navbar', () => {
@@ -84,6 +111,20 @@ describe('AdminDashboard', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Morgan Admin')).toBeInTheDocument();
     expect(screen.getByText('morgan@example.com')).toBeInTheDocument();
+    expect(
+      screen.getByText('Morgan Admin').closest('.admin-navbar__profile'),
+    ).toHaveClass('tw-admin-surface');
+  });
+
+  it('shows the website logo at the top of the admin sidebar', () => {
+    renderDashboard();
+
+    const sidebar = screen.getByRole('complementary', {
+      name: /admin sidebar/i,
+    });
+    expect(
+      within(sidebar).getByRole('img', { name: /bookmyevent logo/i }),
+    ).toHaveAttribute('src', '/bookmyevent-logo.png');
   });
 
   it('highlights the current admin destination', () => {
@@ -96,8 +137,25 @@ describe('AdminDashboard', () => {
       within(navigation).getByRole('link', { name: /create event/i }),
     ).toHaveAttribute('aria-current', 'page');
     expect(
+      within(navigation).getByRole('link', { name: /create event/i }),
+    ).toHaveClass('is-active');
+    expect(
       within(navigation).getByRole('link', { name: /manage events/i }),
     ).not.toHaveAttribute('aria-current', 'page');
+  });
+
+  it('marks Dashboard active only on the exact admin route', () => {
+    renderDashboard('/admin/events');
+
+    const navigation = screen.getByRole('navigation', {
+      name: /admin navigation/i,
+    });
+    expect(
+      within(navigation).getByRole('link', { name: /^dashboard$/i }),
+    ).not.toHaveAttribute('aria-current', 'page');
+    expect(
+      within(navigation).getByRole('link', { name: /manage events/i }),
+    ).toHaveAttribute('aria-current', 'page');
   });
 
   it('uses the existing auth logout action and returns to login', async () => {
@@ -128,6 +186,9 @@ describe('AdminDashboard', () => {
     expect(
       within(quickLinks).getByRole('link', { name: /manage events/i }),
     ).toHaveAttribute('href', '/admin/events');
+    expect(
+      within(quickLinks).getByRole('link', { name: /manage events/i }),
+    ).toHaveClass('tw-admin-surface');
     expect(
       within(quickLinks).getByRole('link', { name: /create event/i }),
     ).toHaveAttribute('href', '/admin/events/new');

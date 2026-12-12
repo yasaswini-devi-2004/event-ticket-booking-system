@@ -6,7 +6,7 @@ export default function AdminNavbar({ user, isSidebarOpen, onMenuToggle }) {
         aria-controls="admin-sidebar"
         aria-expanded={isSidebarOpen}
         aria-label={isSidebarOpen ? 'Close navigation' : 'Open navigation'}
-        className="admin-navbar__menu"
+        className="admin-navbar__menu transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2"
         onClick={onMenuToggle}
         type="button"
       >
@@ -21,8 +21,11 @@ export default function AdminNavbar({ user, isSidebarOpen, onMenuToggle }) {
       </div>
 
       <div className="admin-navbar__account">
-        <div className="admin-navbar__profile">
-          <span aria-hidden="true" className="admin-navbar__avatar">
+        <div className="admin-navbar__profile tw-admin-surface px-3 py-2">
+          <span
+            aria-hidden="true"
+            className="admin-navbar__avatar ring-4 ring-violet-50"
+          >
             {user?.name?.trim()?.charAt(0)?.toUpperCase() || 'A'}
           </span>
           <span className="admin-navbar__profile-copy">

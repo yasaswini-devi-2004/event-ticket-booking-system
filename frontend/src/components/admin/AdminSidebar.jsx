@@ -3,9 +3,9 @@ import { Link, NavLink } from 'react-router-dom';
 import LogoutButton from '../LogoutButton.jsx';
 
 const adminLinks = [
-  { label: 'Dashboard', to: '/admin', mark: 'D' },
-  { label: 'Manage Events', to: '/admin/events', mark: 'E' },
-  { label: 'Create Event', to: '/admin/events/new', mark: 'C' },
+  { label: 'Dashboard', to: '/admin', icon: 'dashboard' },
+  { label: 'Manage Events', to: '/admin/events', icon: 'events' },
+  { label: 'Create Event', to: '/admin/events/new', icon: 'create' },
 ];
 
 export default function AdminSidebar({ isOpen, onClose }) {
@@ -30,20 +30,22 @@ export default function AdminSidebar({ isOpen, onClose }) {
           onClick={onClose}
           to="/admin"
         >
-          <span aria-hidden="true" className="admin-sidebar__brand-mark">
-            B
-          </span>
+          <img
+            alt="BookMyEvent logo"
+            className="admin-sidebar__brand-logo"
+            src="/bookmyevent-logo.png"
+          />
           <span className="admin-sidebar__brand-copy">
-            <strong>BookMyEvent</strong>
             <small>ADMIN CONSOLE</small>
           </span>
         </Link>
 
         <nav aria-label="Admin navigation" className="admin-sidebar__nav">
-          {adminLinks.map(({ label, to, mark }) => (
+          <p className="admin-sidebar__nav-label">WORKSPACE</p>
+          {adminLinks.map(({ label, to, icon }) => (
             <NavLink
               className={({ isActive }) =>
-                `admin-sidebar__link${isActive ? ' is-active' : ''}`
+                `admin-sidebar__link flex flex-row items-center justify-start gap-3 h-16 w-full shrink-0 whitespace-nowrap px-3 text-[13px]${isActive ? ' is-active' : ''}`
               }
               end
               key={to}
@@ -51,16 +53,87 @@ export default function AdminSidebar({ isOpen, onClose }) {
               to={to}
             >
               <span aria-hidden="true" className="admin-sidebar__link-mark">
-                {mark}
+                <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+                  {icon === 'dashboard' && (
+                    <>
+                      <rect
+                        height="6.5"
+                        rx="1.2"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        width="6.5"
+                        x="4"
+                        y="4"
+                      />
+                      <rect
+                        height="6.5"
+                        rx="1.2"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        width="6.5"
+                        x="13.5"
+                        y="4"
+                      />
+                      <rect
+                        height="6.5"
+                        rx="1.2"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        width="6.5"
+                        x="4"
+                        y="13.5"
+                      />
+                      <rect
+                        height="6.5"
+                        rx="1.2"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        width="6.5"
+                        x="13.5"
+                        y="13.5"
+                      />
+                    </>
+                  )}
+                  {icon === 'events' && (
+                    <>
+                      <rect
+                        height="15"
+                        rx="2"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        width="15"
+                        x="4.5"
+                        y="5.5"
+                      />
+                      <path
+                        d="M8 3.5v4m8-4v4m-11.5 2h15M8 13h3m-3 3.5h8"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeWidth="1.7"
+                      />
+                    </>
+                  )}
+                  {icon === 'create' && (
+                    <path
+                      d="M12 5v14m-7-7h14"
+                      stroke="currentColor"
+                      strokeLinecap="round"
+                      strokeWidth="1.9"
+                    />
+                  )}
+                </svg>
               </span>
-              <span>{label}</span>
+              <span className="admin-sidebar__link-label">{label}</span>
             </NavLink>
           ))}
         </nav>
 
         <div className="admin-sidebar__footer">
           <p>Manage every moment, in one place.</p>
-          <LogoutButton className="admin-sidebar__logout" />
+          <LogoutButton
+            className="admin-sidebar__logout tw-admin-control min-h-11 w-full justify-start px-3 text-left text-xs hover:-translate-y-0.5 hover:shadow-md"
+            showIcon
+          />
         </div>
       </aside>
     </>

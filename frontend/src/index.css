@@ -1,4 +1,16 @@
+@import "tailwindcss";
+
 /* Defines global typography, theme variables, and root layout defaults. */
+@layer components {
+  .tw-admin-control {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2;
+  }
+
+  .tw-admin-surface {
+    @apply rounded-2xl border border-violet-100 bg-white shadow-sm transition-all duration-200;
+  }
+}
+
 :root {
   --text: #6b6375;
   --text-h: #08060d;

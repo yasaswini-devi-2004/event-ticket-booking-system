@@ -59,6 +59,11 @@ describe('CreateEvent', () => {
       event: { id: '12', title: 'Summer Festival' },
     });
     renderCreateEvent();
+    const backLink = screen.getByRole('link', {
+      name: /back to manage events/i,
+    });
+    expect(backLink).toHaveAttribute('href', '/admin/events');
+    expect(backLink.querySelector('svg')).toBeInTheDocument();
     await fillValidForm(user);
 
     await user.click(screen.getByRole('button', { name: /create event/i }));

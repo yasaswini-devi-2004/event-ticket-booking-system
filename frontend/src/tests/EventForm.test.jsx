@@ -1,5 +1,5 @@
 // Tests event form rendering, client validation, and server duplicate-code errors.
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -34,6 +34,13 @@ describe('EventForm', () => {
   it('renders all schema-backed fields and category options', () => {
     renderForm();
 
+    expect(screen.getByRole('form', { name: /create event/i })).toHaveClass(
+      'tw-admin-surface',
+    );
+    expect(
+      screen.getByRole('button', { name: /create event/i }),
+    ).toHaveClass('tw-admin-control');
+
     for (const label of [
       /event code/i,
       /event name/i,
@@ -50,6 +57,27 @@ describe('EventForm', () => {
     expect(
       screen.getByRole('option', { name: 'Festival' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Skit' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('option', { name: 'Workshops' }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens an analog clock and applies a selected time', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    const startInput = screen.getByLabelText(/start date and time/i);
+
+    await user.click(screen.getByRole('button', { name: /open start time picker/i }));
+
+    const clock = screen.getByRole('dialog', { name: /choose start time/i });
+    expect(within(clock).getByRole('group', { name: /select hour/i })).toBeVisible();
+    await user.click(within(clock).getByRole('button', { name: '10 hours' }));
+    await user.click(within(clock).getByRole('button', { name: '30 minutes' }));
+    await user.click(within(clock).getByRole('button', { name: 'PM' }));
+    await user.click(within(clock).getByRole('button', { name: /done/i }));
+
+    expect(startInput.value).toMatch(/T22:30$/);
   });
 
   it('shows field-specific errors for missing required fields', async () => {

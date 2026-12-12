@@ -1,23 +1,60 @@
 // Loads and filters manageable events without duplicating API request logic.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import EventTable from '../../components/admin/EventTable.jsx';
-import { listAdminEvents } from '../../services/eventService.js';
-import { getEventCode } from '../../utils/eventFormatters.js';
+import {
+  addAdminEventSeats,
+  deleteAdminEvent,
+  listAdminEvents,
+} from '../../services/eventService.js';
+import {
+  getAvailableSeats,
+  getEventCode,
+} from '../../utils/eventFormatters.js';
 import './ManageEvents.css';
+
+const SUCCESS_MESSAGE_DURATION_MS = 7000;
 
 function getCategory(event) {
   return event.category?.trim() || 'Uncategorized';
 }
 
+function getPreviewCapacity(event, seatsToAdd) {
+  const capacity = Number(event.capacity);
+  if (!Number.isSafeInteger(capacity)) {
+    return '—';
+  }
+
+  const additionalSeats = Number(seatsToAdd);
+  return (
+    capacity +
+    (Number.isSafeInteger(additionalSeats) && additionalSeats > 0
+      ? additionalSeats
+      : 0)
+  );
+}
+
 export default function ManageEvents() {
   const location = useLocation();
   const [events, setEvents] = useState([]);
+  const [successMessage, setSuccessMessage] = useState(
+    () => location.state?.success || '',
+  );
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retryCount, setRetryCount] = useState(0);
+  const [deleteCandidate, setDeleteCandidate] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+  const deleteInProgress = useRef(false);
+  const [seatsCandidate, setSeatsCandidate] = useState(null);
+  const [seatsToAdd, setSeatsToAdd] = useState('');
+  const [seatsError, setSeatsError] = useState('');
+  const [seatsRequireLogin, setSeatsRequireLogin] = useState(false);
+  const [isAddingSeats, setIsAddingSeats] = useState(false);
+  const addSeatsInProgress = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -48,6 +85,124 @@ export default function ManageEvents() {
     };
   }, [retryCount]);
 
+  useEffect(() => {
+    if (!successMessage) {
+      return undefined;
+    }
+
+    const timeoutId = window.setTimeout(
+      () => setSuccessMessage(''),
+      SUCCESS_MESSAGE_DURATION_MS,
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [successMessage]);
+
+  const requestDelete = (event) => {
+    setDeleteCandidate(event);
+    setDeleteError('');
+    setSuccessMessage('');
+  };
+
+  const requestAddSeats = (event) => {
+    setSeatsCandidate(event);
+    setSeatsToAdd('');
+    setSeatsError('');
+    setSeatsRequireLogin(false);
+    setSuccessMessage('');
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteCandidate || deleteInProgress.current) {
+      return;
+    }
+
+    const event = deleteCandidate;
+    const eventName = event.title || event.name || 'Untitled event';
+    deleteInProgress.current = true;
+    setIsDeleting(true);
+    setDeleteError('');
+
+    try {
+      await deleteAdminEvent(event.id);
+      setDeleteCandidate(null);
+      setSuccessMessage(`${eventName} was deleted successfully.`);
+      setLoading(true);
+      setError('');
+      setRetryCount((count) => count + 1);
+    } catch (requestError) {
+      setDeleteError(
+        requestError instanceof Error && requestError.message
+          ? requestError.message
+          : `Unable to delete ${eventName}. Please try again.`,
+      );
+    } finally {
+      deleteInProgress.current = false;
+      setIsDeleting(false);
+    }
+  };
+
+  const cancelDelete = () => {
+    if (deleteInProgress.current) {
+      return;
+    }
+    setDeleteCandidate(null);
+    setDeleteError('');
+  };
+
+  const confirmAddSeats = async () => {
+    if (!seatsCandidate || addSeatsInProgress.current) {
+      return;
+    }
+
+    const seats = Number(seatsToAdd);
+    if (!Number.isSafeInteger(seats) || seats < 1 || seats > 2147483647) {
+      setSeatsError('Enter a positive whole number of seats.');
+      return;
+    }
+
+    const event = seatsCandidate;
+    const eventName = event.title || event.name || 'Untitled event';
+    addSeatsInProgress.current = true;
+    setIsAddingSeats(true);
+    setSeatsError('');
+    setSeatsRequireLogin(false);
+
+    try {
+      await addAdminEventSeats(event.id, seats);
+      setSeatsCandidate(null);
+      setSeatsToAdd('');
+      setSuccessMessage(
+        `${seats} ${seats === 1 ? 'seat' : 'seats'} added to ${eventName} successfully.`,
+      );
+      setLoading(true);
+      setError('');
+      setRetryCount((count) => count + 1);
+    } catch (requestError) {
+      const sessionExpired = requestError?.status === 401;
+      setSeatsRequireLogin(sessionExpired);
+      setSeatsError(
+        sessionExpired
+          ? 'Your session is no longer valid. Please log in again to continue.'
+          : requestError instanceof Error && requestError.message
+          ? requestError.message
+          : `Unable to add seats to ${eventName}. Please try again.`,
+      );
+    } finally {
+      addSeatsInProgress.current = false;
+      setIsAddingSeats(false);
+    }
+  };
+
+  const cancelAddSeats = () => {
+    if (addSeatsInProgress.current) {
+      return;
+    }
+    setSeatsCandidate(null);
+    setSeatsToAdd('');
+    setSeatsError('');
+    setSeatsRequireLogin(false);
+  };
+
   const categories = useMemo(
     () =>
       [...new Set(events.map(getCategory))].sort((first, second) =>
@@ -77,14 +232,17 @@ export default function ManageEvents() {
           <h1 id="manage-events-title">Manage Events</h1>
           <p>Review event details, availability, and ticket capacity.</p>
         </div>
-        <Link className="manage-events__create" to="/admin/events/new">
+        <Link
+          className="manage-events__create tw-admin-control shadow-md hover:-translate-y-0.5 hover:shadow-lg"
+          to="/admin/events/new"
+        >
           Create Event
         </Link>
       </header>
 
-      {location.state?.success && (
-        <p className="manage-events__success" role="status">
-          {location.state.success}
+      {successMessage && (
+        <p className="manage-events__toast" role="status">
+          {successMessage}
         </p>
       )}
 
@@ -151,13 +309,149 @@ export default function ManageEvents() {
           </div>
 
           {filteredEvents.length > 0 ? (
-            <EventTable events={filteredEvents} />
+            <EventTable
+              events={filteredEvents}
+              onAddSeats={requestAddSeats}
+              onDelete={requestDelete}
+            />
           ) : (
             <p className="manage-events__no-results" role="status">
               No events match your filters.
             </p>
           )}
         </>
+      )}
+
+      {deleteCandidate && (
+        <div className="manage-events__dialog-backdrop">
+          <section
+            aria-labelledby="delete-event-title"
+            aria-modal="true"
+            aria-busy={isDeleting}
+            className="manage-events__dialog"
+            role="dialog"
+          >
+            <h2 id="delete-event-title">Delete event?</h2>
+            <p>
+              Are you sure you want to delete “
+              {deleteCandidate.title || deleteCandidate.name || 'Untitled event'}
+              ”? It will be removed from event listings, but existing bookings
+              will be kept.
+            </p>
+            {deleteError && (
+              <p className="manage-events__dialog-error" role="alert">
+                {deleteError}
+              </p>
+            )}
+            <div className="manage-events__dialog-actions">
+              <button
+                disabled={isDeleting}
+                onClick={cancelDelete}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="is-destructive"
+                disabled={isDeleting}
+                onClick={confirmDelete}
+                type="button"
+              >
+                {isDeleting ? 'Deleting…' : 'Confirm Delete'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {seatsCandidate && (
+        <div className="manage-events__dialog-backdrop">
+          <section
+            aria-labelledby="add-seats-title"
+            aria-modal="true"
+            aria-busy={isAddingSeats}
+            className="manage-events__dialog"
+            role="dialog"
+          >
+            <h2 id="add-seats-title">
+              Add seats to{' '}
+              {seatsCandidate.title || seatsCandidate.name || 'Untitled event'}
+            </h2>
+            <p>Add capacity without changing the number of tickets sold.</p>
+            <dl className="manage-events__seat-summary">
+              <div>
+                <dt>Current total capacity</dt>
+                <dd>{seatsCandidate.capacity ?? '—'}</dd>
+              </div>
+              <div>
+                <dt>Tickets sold</dt>
+                <dd>{seatsCandidate.tickets_sold ?? 0}</dd>
+              </div>
+              <div>
+                <dt>Available seats</dt>
+                <dd>{getAvailableSeats(seatsCandidate)}</dd>
+              </div>
+              <div>
+                <dt>New total capacity</dt>
+                <dd aria-live="polite">
+                  {getPreviewCapacity(seatsCandidate, seatsToAdd)}
+                </dd>
+              </div>
+            </dl>
+            <label className="manage-events__seat-input">
+              Additional seats
+              <input
+                disabled={isAddingSeats}
+                max="2147483647"
+                min="1"
+                onChange={(event) => {
+                  setSeatsToAdd(event.target.value);
+                  setSeatsError('');
+                  setSeatsRequireLogin(false);
+                }}
+                step="1"
+                type="number"
+                value={seatsToAdd}
+              />
+            </label>
+            {seatsError && (
+              <p className="manage-events__dialog-error" role="alert">
+                {seatsError}
+                {seatsRequireLogin && (
+                  <>
+                    {' '}
+                    <Link
+                      state={{
+                        message:
+                          'Your session is no longer valid. Please sign in again.',
+                      }}
+                      to="/login"
+                    >
+                      Log in again
+                    </Link>
+                  </>
+                )}
+              </p>
+            )}
+            <div className="manage-events__dialog-actions">
+              <button
+                disabled={isAddingSeats}
+                onClick={cancelAddSeats}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="is-primary"
+                disabled={isAddingSeats}
+                onClick={confirmAddSeats}
+                type="button"
+              >
+                {isAddingSeats ? 'Adding…' : 'Add Seats'}
+              </button>
+            </div>
+          </section>
+        </div>
       )}
     </main>
   );

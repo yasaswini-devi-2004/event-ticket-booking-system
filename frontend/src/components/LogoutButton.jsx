@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth.js';
 
-export default function LogoutButton({ className }) {
+export default function LogoutButton({ className, showIcon = false }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const [logoutError, setLogoutError] = useState('');
@@ -25,7 +25,24 @@ export default function LogoutButton({ className }) {
         onClick={handleLogout}
         type="button"
       >
-        Log out
+        {showIcon && (
+          <svg
+            aria-hidden="true"
+            fill="none"
+            height="16"
+            viewBox="0 0 24 24"
+            width="16"
+          >
+            <path
+              d="M10 5H5.5A1.5 1.5 0 0 0 4 6.5v11A1.5 1.5 0 0 0 5.5 19H10m4-3 4-4-4-4m4 4H9"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="1.8"
+            />
+          </svg>
+        )}
+        <span>Log out</span>
       </button>
       {logoutError && (
         <p className="logout-error" role="alert">

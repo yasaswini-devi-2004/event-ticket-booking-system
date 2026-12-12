@@ -1,5 +1,5 @@
 // Provides a controlled and reusable event form for create and edit workflows.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import './EventForm.css';
 
@@ -9,6 +9,8 @@ const EVENT_CATEGORIES = [
   'Sports',
   'Theatre',
   'Festival',
+  'Skit',
+  'Workshops',
   'Other',
 ];
 
@@ -34,6 +36,262 @@ function toLocalDateTime(value) {
   }
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
   return date.toISOString().slice(0, 16);
+}
+
+function getClockSelection(value) {
+  const [hourValue, minuteValue] = (value.split('T')[1] || '00:00').split(':');
+  const hour24 = Number(hourValue);
+  return {
+    hour: hour24 % 12 || 12,
+    minute: Number(minuteValue) || 0,
+    period: hour24 >= 12 ? 'PM' : 'AM',
+  };
+}
+
+function getLocalDate(value) {
+  if (value) {
+    return value.split('T')[0];
+  }
+
+  const date = new Date();
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+  return date.toISOString().slice(0, 10);
+}
+
+function DatePickerButton({ name, value, onChange }) {
+  const dateInput = useRef(null);
+  const openDatePicker = () => {
+    if (typeof dateInput.current?.showPicker === 'function') {
+      dateInput.current.showPicker();
+    } else {
+      dateInput.current?.click();
+    }
+  };
+
+  return (
+    <div className="event-form__calendar-picker">
+      <input
+        aria-hidden="true"
+        onChange={(event) => {
+          const date = event.target.value;
+          const time = value.split('T')[1] || '00:00';
+          onChange(date ? `${date}T${time}` : '');
+        }}
+        ref={dateInput}
+        tabIndex={-1}
+        type="date"
+        value={value.split('T')[0] || ''}
+      />
+      <button
+        aria-label={`Open ${name} date picker`}
+        className="event-form__calendar-button"
+        onClick={openDatePicker}
+        type="button"
+      >
+        <svg
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          viewBox="0 0 24 24"
+        >
+          <rect height="16" rx="2" width="17" x="3.5" y="5" />
+          <path d="M8 3v4m8-4v4M4 10h16" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+function ClockTimePicker({ name, value, onChange }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [clockPart, setClockPart] = useState('hour');
+  const [selection, setSelection] = useState(() => getClockSelection(value));
+  const pickerRef = useRef(null);
+  const pickerId = `clock-picker-${name}`;
+  const options =
+    clockPart === 'hour'
+      ? Array.from({ length: 12 }, (_, index) => index + 1)
+      : Array.from({ length: 12 }, (_, index) => index * 5);
+  const handIndex =
+    clockPart === 'hour'
+      ? selection.hour % 12
+      : Math.round(selection.minute / 5) % 12;
+
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+
+    const closeOnOutsideClick = (event) => {
+      if (!pickerRef.current?.contains(event.target)) {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => window.removeEventListener('pointerdown', closeOnOutsideClick);
+  }, [isOpen]);
+
+  const openPicker = () => {
+    if (isOpen) {
+      setIsOpen(false);
+      return;
+    }
+    setSelection(getClockSelection(value));
+    setClockPart('hour');
+    setIsOpen(true);
+  };
+
+  const applySelection = () => {
+    const hour24 =
+      (selection.hour % 12) + (selection.period === 'PM' ? 12 : 0);
+    const date = getLocalDate(value);
+    const hour = String(hour24).padStart(2, '0');
+    const minute = String(selection.minute).padStart(2, '0');
+    onChange(`${date}T${hour}:${minute}`);
+    setIsOpen(false);
+  };
+
+  return (
+    <div className="event-form__clock-picker" ref={pickerRef}>
+      <button
+        aria-controls={isOpen ? pickerId : undefined}
+        aria-expanded={isOpen}
+        aria-haspopup="dialog"
+        aria-label={`Open ${name} time picker`}
+        className="event-form__clock-button"
+        onClick={openPicker}
+        type="button"
+      >
+        <svg
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          viewBox="0 0 24 24"
+        >
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M12 7v5l3 2" />
+        </svg>
+      </button>
+
+      {isOpen && (
+        <section
+          aria-labelledby={`${pickerId}-title`}
+          className="event-form__clock-popover"
+          id={pickerId}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              setIsOpen(false);
+            }
+          }}
+          role="dialog"
+        >
+          <h3 id={`${pickerId}-title`}>Choose {name} time</h3>
+          <div className="event-form__clock-readout">
+            <button
+              aria-label="Select hour"
+              className={clockPart === 'hour' ? 'is-selected' : ''}
+              onClick={() => setClockPart('hour')}
+              type="button"
+            >
+              {String(selection.hour).padStart(2, '0')}
+            </button>
+            <span>:</span>
+            <button
+              aria-label="Select minute"
+              className={clockPart === 'minute' ? 'is-selected' : ''}
+              onClick={() => setClockPart('minute')}
+              type="button"
+            >
+              {String(selection.minute).padStart(2, '0')}
+            </button>
+            <div className="event-form__clock-period">
+              {['AM', 'PM'].map((period) => (
+                <button
+                  aria-pressed={selection.period === period}
+                  className={selection.period === period ? 'is-selected' : ''}
+                  key={period}
+                  onClick={() =>
+                    setSelection((current) => ({ ...current, period }))
+                  }
+                  type="button"
+                >
+                  {period}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div
+            aria-label={`Select ${clockPart}`}
+            className="event-form__clock-face"
+            role="group"
+          >
+            <span
+              aria-hidden="true"
+              className="event-form__clock-hand"
+              style={{ transform: `translateX(-50%) rotate(${handIndex * 30}deg)` }}
+            />
+            <span aria-hidden="true" className="event-form__clock-center" />
+            {options.map((option, index) => {
+              const label =
+                clockPart === 'hour'
+                  ? `${option} hours`
+                  : `${String(option).padStart(2, '0')} minutes`;
+              const isSelected =
+                clockPart === 'hour'
+                  ? selection.hour === option
+                  : Math.round(selection.minute / 5) * 5 % 60 === option;
+              const angle = (index * Math.PI) / 6;
+
+              return (
+                <button
+                  aria-label={label}
+                  aria-pressed={isSelected}
+                  className={`event-form__clock-option${isSelected ? ' is-selected' : ''}`}
+                  key={option}
+                  onClick={() => {
+                    if (clockPart === 'hour') {
+                      setSelection((current) => ({ ...current, hour: option }));
+                      setClockPart('minute');
+                    } else {
+                      setSelection((current) => ({
+                        ...current,
+                        minute: option,
+                      }));
+                    }
+                  }}
+                  style={{
+                    left: `${50 + 39 * Math.sin(angle)}%`,
+                    top: `${50 - 39 * Math.cos(angle)}%`,
+                  }}
+                  type="button"
+                >
+                  {clockPart === 'hour'
+                    ? option
+                    : String(option).padStart(2, '0')}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="event-form__clock-actions">
+            <button onClick={() => setIsOpen(false)} type="button">
+              Cancel
+            </button>
+            <button
+              className="is-primary"
+              onClick={applySelection}
+              type="button"
+            >
+              Done
+            </button>
+          </div>
+        </section>
+      )}
+    </div>
+  );
 }
 
 function getInitialValues(initialValues) {
@@ -145,9 +403,7 @@ export default function EventForm({
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitting = useRef(false);
-
-  const handleChange = (event) => {
-    const { name, value } = event.target;
+  const updateField = (name, value) => {
     setValues((current) => ({ ...current, [name]: value }));
     setErrors((current) => {
       if (!current[name]) {
@@ -158,6 +414,10 @@ export default function EventForm({
       return next;
     });
     setSubmitError('');
+  };
+
+  const handleChange = (event) => {
+    updateField(event.target.name, event.target.value);
   };
 
   const handleSubmit = async (event) => {
@@ -216,7 +476,7 @@ export default function EventForm({
   return (
     <form
       aria-label={submitLabel}
-      className="event-form"
+      className="event-form tw-admin-surface"
       noValidate
       onSubmit={handleSubmit}
     >
@@ -306,35 +566,59 @@ export default function EventForm({
           />
         </label>
 
-        <label className="event-form__field" htmlFor="event-starts-at">
-          <span>Start Date and Time</span>
-          <input
-            aria-describedby={errors.startsAt ? 'startsAt-error' : undefined}
-            aria-invalid={Boolean(errors.startsAt)}
-            id="event-starts-at"
-            name="startsAt"
-            onChange={handleChange}
-            required
-            type="datetime-local"
-            value={values.startsAt}
-          />
+        <div className="event-form__field">
+          <label htmlFor="event-starts-at">Start Date and Time</label>
+          <div className="event-form__datetime-control">
+            <input
+              aria-describedby={errors.startsAt ? 'startsAt-error' : undefined}
+              aria-invalid={Boolean(errors.startsAt)}
+              id="event-starts-at"
+              onChange={(event) =>
+                updateField('startsAt', event.target.value.replace(' ', 'T'))
+              }
+              readOnly
+              value={values.startsAt}
+            />
+            <DatePickerButton
+              name="start"
+              onChange={(value) => updateField('startsAt', value)}
+              value={values.startsAt}
+            />
+            <ClockTimePicker
+              name="start"
+              onChange={(value) => updateField('startsAt', value)}
+              value={values.startsAt}
+            />
+          </div>
           {fieldError('startsAt')}
-        </label>
+        </div>
 
-        <label className="event-form__field" htmlFor="event-ends-at">
-          <span>End Date and Time</span>
-          <input
-            aria-describedby={errors.endsAt ? 'endsAt-error' : undefined}
-            aria-invalid={Boolean(errors.endsAt)}
-            id="event-ends-at"
-            name="endsAt"
-            onChange={handleChange}
-            required
-            type="datetime-local"
-            value={values.endsAt}
-          />
+        <div className="event-form__field">
+          <label htmlFor="event-ends-at">End Date and Time</label>
+          <div className="event-form__datetime-control">
+            <input
+              aria-describedby={errors.endsAt ? 'endsAt-error' : undefined}
+              aria-invalid={Boolean(errors.endsAt)}
+              id="event-ends-at"
+              onChange={(event) =>
+                updateField('endsAt', event.target.value.replace(' ', 'T'))
+              }
+              readOnly
+              value={values.endsAt}
+            />
+            <DatePickerButton
+              name="end"
+              onChange={(value) => updateField('endsAt', value)}
+              value={values.endsAt}
+            />
+            <ClockTimePicker
+              name="end"
+              onChange={(value) => updateField('endsAt', value)}
+              value={values.endsAt}
+            />
+          </div>
           {fieldError('endsAt')}
-        </label>
+        </div>
 
         <label className="event-form__field" htmlFor="event-ticket-price">
           <span>Ticket Price</span>
@@ -375,11 +659,14 @@ export default function EventForm({
       </div>
 
       <div className="event-form__actions">
-        <Link className="event-form__cancel" to="/admin/events">
+        <Link
+          className="event-form__cancel tw-admin-control hover:-translate-y-0.5 hover:shadow-md"
+          to="/admin/events"
+        >
           Cancel
         </Link>
         <button
-          className="event-form__submit"
+          className="event-form__submit tw-admin-control shadow-md transition-transform hover:-translate-y-0.5 hover:shadow-lg"
           disabled={isSubmitting}
           type="submit"
         >
