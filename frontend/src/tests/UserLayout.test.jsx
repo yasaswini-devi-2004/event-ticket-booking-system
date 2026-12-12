@@ -1,0 +1,142 @@
+// Tests user navigation, responsive drawer behavior, and shared logout.
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import UserLayout from '../pages/user/UserLayout.jsx';
+import { useAuth } from '../context/useAuth.js';
+
+vi.mock('../context/useAuth.js', () => ({
+  useAuth: vi.fn(),
+}));
+
+const userProfile = {
+  id: 2,
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  role: 'USER',
+};
+
+const logout = vi.fn();
+
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="current-location">{location.pathname}</output>;
+}
+
+function renderUserLayout(path = '/dashboard') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route element={<UserLayout />} path="/dashboard">
+          <Route element={<h1>Browse Events</h1>} index />
+          <Route element={<h1>My Bookings</h1>} path="bookings" />
+        </Route>
+        <Route element={<p>Login screen</p>} path="/login" />
+      </Routes>
+      <LocationProbe />
+    </MemoryRouter>,
+  );
+}
+
+describe('UserLayout', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuth.mockReturnValue({ user: userProfile, logout });
+  });
+
+  it('shows the signed-in user and user-only navigation destinations', () => {
+    renderUserLayout();
+
+    const navigation = screen.getByRole('navigation', {
+      name: /user navigation/i,
+    });
+    expect(within(navigation).getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(
+      within(navigation).getByRole('link', { name: /home.*browse events/i }),
+    ).toHaveAttribute('href', '/dashboard');
+    expect(
+      within(navigation).getByRole('link', { name: /my bookings/i }),
+    ).toHaveAttribute('href', '/dashboard/bookings');
+    expect(
+      within(navigation).getByRole('button', { name: /log out/i }),
+    ).toBeInTheDocument();
+    expect(
+      within(navigation).getByRole('link', { name: /home.*browse events/i }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('navigates to My Bookings and marks it as the active destination', async () => {
+    const user = userEvent.setup();
+    renderUserLayout();
+
+    await user.click(
+      screen.getByRole('link', { name: /my bookings/i }),
+    );
+
+    expect(
+      screen.getByRole('heading', { name: /my bookings/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('current-location')).toHaveTextContent(
+      '/dashboard/bookings',
+    );
+    expect(
+      screen.getByRole('link', { name: /my bookings/i }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('opens and closes the mobile navigation drawer', async () => {
+    const user = userEvent.setup();
+    const previousWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 390,
+    });
+    const view = renderUserLayout();
+
+    try {
+      const sidebar = screen.getByRole('complementary', {
+        name: /user sidebar/i,
+      });
+      const menuButton = screen.getByRole('button', {
+        name: /open navigation/i,
+      });
+
+      expect(sidebar).toHaveClass('is-collapsed');
+      await user.click(menuButton);
+      expect(menuButton).toHaveAttribute('aria-expanded', 'true');
+      expect(sidebar).toHaveClass('is-open');
+
+      await user.click(
+        screen.getByRole('button', {
+          name: /dismiss user navigation backdrop/i,
+        }),
+      );
+      expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+      expect(sidebar).toHaveClass('is-collapsed');
+    } finally {
+      view.unmount();
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: previousWidth,
+      });
+    }
+  });
+
+  it('uses the existing auth logout action and returns to login', async () => {
+    const user = userEvent.setup();
+    renderUserLayout();
+
+    await user.click(screen.getByRole('button', { name: /log out/i }));
+
+    await waitFor(() => {
+      expect(logout).toHaveBeenCalledOnce();
+      expect(screen.getByTestId('current-location')).toHaveTextContent('/login');
+    });
+  });
+});

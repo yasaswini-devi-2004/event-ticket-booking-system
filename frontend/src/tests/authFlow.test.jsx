@@ -187,6 +187,27 @@ describe('frontend authentication flow', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('renders the protected My Bookings route for USER', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        user: {
+          id: 2,
+          name: 'Ada Lovelace',
+          email: 'ada@example.com',
+          role: 'USER',
+        },
+      }),
+    );
+    renderAt('/dashboard/bookings');
+
+    expect(
+      await screen.findByRole('heading', { name: /my bookings/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('navigation', { name: /user navigation/i }),
+    ).toBeInTheDocument();
+  });
+
   it('redirects USER away from admin routes and hides admin navigation', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({
