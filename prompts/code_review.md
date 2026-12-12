@@ -1,3 +1,4 @@
+<!-- Prompt template requesting a read-only authentication and security review. -->
 Perform a complete code quality and security review of the authentication and authorization implementation.
 
 Review:

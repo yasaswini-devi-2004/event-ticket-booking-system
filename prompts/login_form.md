@@ -1,3 +1,4 @@
+<!-- Prompt template for planning a test-driven React login form. -->
 I am developing an Event Ticket Booking System using React, JavaScript, Vitest and React Testing Library.
 
 I have already implemented the Registration Form using TDD.

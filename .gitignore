@@ -1,3 +1,4 @@
+# Excludes local dependencies, secrets, and generated output from version control.
 node_modules/
 .env
 dist/

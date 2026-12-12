@@ -1,3 +1,4 @@
+<!-- Prompt template for planning and implementing a test-driven registration form. -->
 I am developing an Event Ticket Booking System for an Incubyte assessment using React and JavaScript.
 
 I want to implement a user registration page using Test-Driven Development.
