@@ -47,6 +47,9 @@ function BookingDialog({
                 <dl className="user-booking-dialog__facts">
                   <div><dt>Booking ID</dt><dd>{booking.id}</dd></div>
                   <div><dt>Tickets</dt><dd>{booking.quantity}</dd></div>
+                  <div><dt>Event date</dt><dd>{formatEventDateTime(event.starts_at)}</dd></div>
+                  <div><dt>Venue</dt><dd>{event.venue || 'Venue unavailable'}</dd></div>
+                  <div><dt>Ticket price</dt><dd>{formatTicketPrice(booking.unit_price)}</dd></div>
                   <div>
                     <dt>Total amount</dt>
                     <dd>{formatTotalInPaise(priceInPaise(booking.total_price), 1)}</dd>
@@ -63,7 +66,7 @@ function BookingDialog({
                 </dl>
               </div>
             </div>
-            <p className="user-booking-dialog__hint">No payment was processed.</p>
+            <p className="user-booking-dialog__hint">Your tickets are booked.</p>
             <div className="user-booking-dialog__actions">
               <button onClick={onClose} type="button">Close</button>
               <Link to="/dashboard">Browse Events</Link>
@@ -73,6 +76,16 @@ function BookingDialog({
           <>
             <p className="user-page__eyebrow">REVIEW YOUR ORDER</p>
             <h2 id="booking-dialog-title">Confirm booking</h2>
+            <div className="user-booking-dialog__confirmation">
+              <div className="user-booking-dialog__poster">
+                <EventPoster eventName={event.title || 'Event'} posterUrl={event.poster_url} />
+              </div>
+              <dl className="user-booking-dialog__facts">
+                <div><dt>Date</dt><dd>{formatEventDateTime(event.starts_at)}</dd></div>
+                <div><dt>Venue</dt><dd>{event.venue || 'Venue unavailable'}</dd></div>
+                <div><dt>Ticket price</dt><dd>{formatTicketPrice(event.ticket_price)}</dd></div>
+              </dl>
+            </div>
             <p className="user-booking-dialog__summary">{event.title}</p>
             <p className="user-booking-dialog__summary">
               {quantity} {quantity === 1 ? 'ticket' : 'tickets'} · {total}

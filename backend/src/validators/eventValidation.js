@@ -89,6 +89,40 @@ export function isValidId(value) {
   return normalizeDatabaseId(value) !== null;
 }
 
+export function validateEventSearch(query) {
+  const allowed = new Set(["name", "venue", "category", "startDate", "endDate", "minPrice", "maxPrice"]);
+  const data = {};
+  for (const [key, value] of Object.entries(query)) {
+    if (!allowed.has(key) || typeof value !== "string" || !value.trim() || value.length > 255) {
+      return { data: null, error: `Invalid search filter: ${key}` };
+    }
+    data[key] = value.trim();
+  }
+  for (const key of ["startDate", "endDate"]) {
+    if (data[key]) {
+      const date = data[key];
+      const timestamp = Date.parse(`${date}T00:00:00.000Z`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(timestamp) ||
+          new Date(timestamp).toISOString().slice(0, 10) !== date) {
+        return { data: null, error: `${key} must be a valid YYYY-MM-DD date` };
+      }
+    }
+  }
+  if (data.startDate && data.endDate && data.startDate > data.endDate) {
+    return { data: null, error: "startDate must be on or before endDate" };
+  }
+  for (const key of ["minPrice", "maxPrice"]) {
+    if (data[key] !== undefined && !/^\d{1,8}(?:\.\d{1,2})?$/.test(data[key])) {
+      return { data: null, error: `${key} must be a non-negative price with at most two decimals` };
+    }
+  }
+  if (data.minPrice !== undefined && data.maxPrice !== undefined &&
+      Number(data.minPrice) > Number(data.maxPrice)) {
+    return { data: null, error: "minPrice must not exceed maxPrice" };
+  }
+  return { data, error: null };
+}
+
 export function validateEventInput(body, { partial = false } = {}) {
   if (!isObject(body)) {
     return { data: null, error: "Event data must be an object" };

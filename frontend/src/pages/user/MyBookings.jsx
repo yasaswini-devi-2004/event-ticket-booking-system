@@ -315,15 +315,13 @@ function BookingHistory({ userId }) {
   const groups = [
     { key: 'upcoming', title: 'Upcoming bookings', bookings: [] },
     { key: 'past', title: 'Past bookings', bookings: [] },
-    { key: 'cancelled', title: 'Cancelled bookings', bookings: [] },
     { key: 'other', title: 'Other bookings', bookings: [] },
   ];
   for (const booking of current.bookings) {
+    if (booking.status === 'CANCELLED') continue;
     const starts = booking.starts_at ? Date.parse(booking.starts_at) : NaN;
-    const group =
-      booking.status === 'CANCELLED' ? groups[2]
-        : booking.status !== 'CONFIRMED' || !Number.isFinite(starts) ? groups[3]
-          : starts > now ? groups[0] : groups[1];
+    const group = booking.status !== 'CONFIRMED' || !Number.isFinite(starts)
+      ? groups[2] : starts > now ? groups[0] : groups[1];
     group.bookings.push(booking);
   }
 
@@ -351,7 +349,7 @@ function BookingHistory({ userId }) {
           <button onClick={() => setAttempt((value) => value + 1)} type="button">Retry</button>
         </div>
       )}
-      {current.status === 'success' && current.bookings.length === 0 && <EmptyBookings />}
+      {current.status === 'success' && groups.every((group) => group.bookings.length === 0) && <EmptyBookings />}
       {current.status === 'success' && groups.map((group) => group.bookings.length > 0 && (
         <section aria-labelledby={`bookings-${group.key}`} className="user-bookings__group" key={group.key}>
           <div className="user-bookings__group-heading">

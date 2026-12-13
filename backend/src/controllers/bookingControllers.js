@@ -38,6 +38,26 @@ export async function create(req, res) {
   }
 }
 
+export async function createForEvent(req, res) {
+  if (
+    !req.body || typeof req.body !== "object" || Array.isArray(req.body) ||
+    Object.keys(req.body).length !== 1 || !Object.hasOwn(req.body, "tickets")
+  ) {
+    return res.status(400).json({ message: "Provide only the number of tickets" });
+  }
+  const { data, error } = validateBookingInput({
+    eventId: req.params.eventId,
+    quantity: req.body.tickets,
+  });
+  if (error) return res.status(400).json({ message: error });
+
+  try {
+    return res.status(201).json({ booking: await createBooking(req.user.id, data) });
+  } catch (serviceError) {
+    return handleBookingError(res, serviceError);
+  }
+}
+
 export async function cancel(req, res) {
   const bookingId = normalizeDatabaseId(req.params.id);
   if (!bookingId) {

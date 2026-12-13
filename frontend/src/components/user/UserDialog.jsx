@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import './UserDialog.css';
 
 export default function UserDialog({ titleId, pending, onClose, children }) {
   const dialogRef = useRef(null);

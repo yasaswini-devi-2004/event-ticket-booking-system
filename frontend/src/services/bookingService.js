@@ -41,6 +41,7 @@ export async function createBooking({ eventId, quantity }) {
     !validId ||
     String(booking.event_id) !== String(eventId) ||
     booking.quantity !== quantity ||
+    booking.status !== 'CONFIRMED' ||
     !/^\d+(?:\.\d{1,2})?$/.test(String(booking.total_price)) ||
     typeof booking.created_at !== 'string' ||
     !Number.isFinite(Date.parse(booking.created_at))

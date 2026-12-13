@@ -7,10 +7,12 @@ import {
   listAdminEvents,
   listEvents,
   remove,
+  searchEvents,
   setAvailability,
   update,
   uploadEventPoster,
 } from "../controllers/eventControllers.js";
+import { createForEvent } from "../controllers/bookingControllers.js";
 import authMiddleware from "../middleware/authMiddleware.js";
 import authorizeRole from "../middleware/authorizeRole.js";
 import csrfProtection from "../middleware/csrfProtection.js";
@@ -38,7 +40,8 @@ function readPosterBody(req, res, next) {
 }
 
 router.get("/admin", authMiddleware, authorizeRole("ADMIN"), listAdminEvents);
-router.get("/", listEvents);
+router.get("/", authMiddleware, listEvents);
+router.get("/search", authMiddleware, searchEvents);
 router.get("/:eventId", getEvent);
 router.post(
   "/poster",
@@ -62,12 +65,26 @@ router.post(
   authorizeRole("ADMIN"),
   addSeats,
 );
+router.post(
+  "/:eventId/book",
+  authMiddleware,
+  csrfProtection,
+  authorizeRole("USER"),
+  createForEvent,
+);
 router.patch(
   "/:eventId/availability",
   authMiddleware,
   csrfProtection,
   authorizeRole("ADMIN"),
   setAvailability,
+);
+router.put(
+  "/:eventId",
+  authMiddleware,
+  csrfProtection,
+  authorizeRole("ADMIN"),
+  update,
 );
 router.patch(
   "/:eventId",

@@ -372,6 +372,7 @@ describe('BrowseEvents', () => {
             quantity: 2,
             total_price: '2501.00',
             created_at: '2098-01-02T10:00:00.000Z',
+            status: 'CONFIRMED',
           },
         }),
       })
@@ -531,7 +532,7 @@ describe('BrowseEvents', () => {
     expect(listPublishedEvents).toHaveBeenCalledTimes(2);
   });
 
-  it('hides past, unpublished, deleted, unavailable, and sold-out events', async () => {
+  it('shows only a details link on available and sold-out cards while hiding ineligible events', async () => {
     listPublishedEvents.mockResolvedValue([
       createEvent(),
       createEvent({
@@ -566,13 +567,19 @@ describe('BrowseEvents', () => {
     expect(
       await screen.findByRole('article', { name: /summer jazz night/i }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+    const soldOut = screen.getByRole('article', { name: /sold out event/i });
+    const available = screen.getByRole('article', { name: /summer jazz night/i });
+    expect(within(soldOut).getByText(/0 seats available/i)).toBeVisible();
+    for (const card of [soldOut, available]) {
+      expect(within(card).getByRole('link', { name: /view details/i })).toBeVisible();
+      expect(within(card).queryByRole('button', { name: /book tickets/i })).not.toBeInTheDocument();
+    }
     for (const eventTitle of [
       'Past Event',
       'Unpublished Event',
       'Deleted Event',
       'Unavailable Event',
-      'Sold Out Event',
     ]) {
       expect(screen.queryByText(eventTitle)).not.toBeInTheDocument();
     }

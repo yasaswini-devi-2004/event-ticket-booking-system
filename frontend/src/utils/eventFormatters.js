@@ -99,7 +99,7 @@ export function getUpcomingEvents(events, now = new Date()) {
       if (eligible && typeof availableSeats !== 'number') {
         throw new Error('Event availability is invalid. Please try again.');
       }
-      return eligible && availableSeats > 0;
+      return eligible;
     })
     .sort(
       (first, second) =>

@@ -55,10 +55,10 @@ export async function createBooking(userId, { eventId, quantity }) {
     const unitPrice = Number(event.ticket_price).toFixed(2);
     const result = await client.query(
       `INSERT INTO bookings (
-         user_id, event_id, quantity, unit_price, total_price
+         user_id, event_id, quantity, unit_price, total_price, status
        )
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, user_id, event_id, quantity, unit_price, total_price, created_at`,
+       VALUES ($1, $2, $3, $4, $5, 'CONFIRMED')
+       RETURNING id, user_id, event_id, quantity, unit_price, total_price, created_at, status`,
       [
         userId,
         eventId,

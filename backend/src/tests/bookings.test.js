@@ -64,6 +64,7 @@ function createBookingClient(eventOverrides = {}) {
           quantity: 2,
           unit_price: "10.00",
           total_price: "20.00",
+          status: "CONFIRMED",
         },
       ],
     })
@@ -131,10 +132,13 @@ describe("booking routes", () => {
 
     expect(response.status).toBe(201);
     expect(response.body.booking.user_id).toBe(7);
+    expect(response.body.booking.status).toBe("CONFIRMED");
     expect(client.query.mock.calls[1][0]).toMatch(/FOR UPDATE/i);
     const [insertSql, values] = client.query.mock.calls[2];
     expect(insertSql).toMatch(/INSERT INTO bookings/i);
     expect(insertSql).toMatch(/VALUES\s*\(\$1/i);
+    expect(insertSql).toMatch(/status/i);
+    expect(insertSql).toMatch(/'CONFIRMED'/i);
     expect(values[0]).toBe(7);
     expect(client.query.mock.calls[3][0]).toMatch(
       /tickets_sold\s*=\s*tickets_sold\s*\+\s*\$1/i,
@@ -143,6 +147,40 @@ describe("booking routes", () => {
     expect(client.release).toHaveBeenCalledOnce();
   });
 
+  it("allows bookings below the former gateway minimum", async () => {
+    const client = createBookingClient({ ticket_price: "0.20" });
+    await createBooking(7, { eventId: "3", quantity: 2 });
+    expect(client.query.mock.calls[2][1]).toEqual([7, "3", 2, "0.20", "0.40"]);
+    expect(client.query).toHaveBeenLastCalledWith("COMMIT");
+  });
+
+  it("books tickets through the event-specific route using the same locked inventory", async () => {
+    const authorization = authenticateAs("USER");
+    const client = createBookingClient();
+    const response = await request(app).post("/api/events/3/book")
+      .set("Authorization", authorization).send({ tickets: 2 });
+    expect(response.status).toBe(201);
+    expect(response.body.booking.status).toBe("CONFIRMED");
+    expect(client.query.mock.calls[1][0]).toMatch(/FOR UPDATE/i);
+    expect(client.query.mock.calls[2][1].slice(0, 3)).toEqual([7, "3", 2]);
+    expect(client.query).toHaveBeenLastCalledWith("COMMIT");
+  });
+
+  it.each([{ tickets: 0 }, { tickets: 1.5 }, { tickets: 2, userId: 8 }])(
+    "rejects invalid event-specific booking payloads: %o",
+    async (body) => {
+      const authorization = authenticateAs("USER");
+      const response = await request(app).post("/api/events/3/book").set("Authorization", authorization).send(body);
+      expect(response.status).toBe(400);
+      expect(pool.connect).not.toHaveBeenCalled();
+    },
+  );
+
+  it("protects the event-specific booking route", async () => {
+    expect((await request(app).post("/api/events/3/book").send({ tickets: 1 })).status).toBe(401);
+    const admin = authenticateAs("ADMIN");
+    expect((await request(app).post("/api/events/3/book").set("Authorization", admin).send({ tickets: 1 })).status).toBe(403);
+  });
   it("does not accept a client-supplied userId when creating a booking", async () => {
     const authorization = authenticateAs("USER");
 

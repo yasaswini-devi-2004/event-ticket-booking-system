@@ -36,7 +36,38 @@ export async function listPublishedEvents() {
     `SELECT ${EVENT_COLUMNS}
      FROM events
      WHERE is_published = TRUE AND deleted_at IS NULL
+       AND starts_at > statement_timestamp()
      ORDER BY starts_at ASC`,
+  );
+  return result.rows;
+}
+
+export async function searchPublishedEvents(filters) {
+  const conditions = [
+    "is_published = TRUE",
+    "deleted_at IS NULL",
+    "starts_at > statement_timestamp()",
+  ];
+  const values = [];
+  const add = (value, condition) => {
+    values.push(value);
+    conditions.push(condition.replace("?", `$${values.length}`));
+  };
+  for (const [field, column] of [["name", "title"], ["venue", "venue"]]) {
+    if (filters[field]) {
+      const escaped = filters[field].replace(/[\\%_]/g, "\\$&");
+      add(`%${escaped}%`, `${column} ILIKE ? ESCAPE E'\\\\'`);
+    }
+  }
+  if (filters.category) add(filters.category, "LOWER(category) = LOWER(?)");
+  if (filters.startDate) add(`${filters.startDate}T00:00:00.000Z`, "starts_at >= ?::timestamptz");
+  if (filters.endDate) add(`${filters.endDate}T00:00:00.000Z`, "starts_at < ?::timestamptz + INTERVAL '1 day'");
+  if (filters.minPrice !== undefined) add(filters.minPrice, "ticket_price >= ?::numeric");
+  if (filters.maxPrice !== undefined) add(filters.maxPrice, "ticket_price <= ?::numeric");
+
+  const result = await pool.query(
+    `SELECT ${EVENT_COLUMNS} FROM events WHERE ${conditions.join(" AND ")} ORDER BY starts_at ASC`,
+    values,
   );
   return result.rows;
 }

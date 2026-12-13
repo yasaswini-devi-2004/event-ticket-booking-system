@@ -1,0 +1,133 @@
+.user-booking-dialog__backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  overflow-y: auto;
+  place-items: center;
+  background: rgb(25 18 35 / 65%);
+  padding: 20px;
+}
+
+.user-booking-dialog {
+  width: min(100%, 520px);
+  box-sizing: border-box;
+  border-radius: 18px;
+  background: #fff;
+  padding: clamp(20px, 4vw, 30px);
+  color: #302541;
+  box-shadow: 0 20px 60px rgb(25 18 35 / 28%);
+}
+
+.user-booking-dialog h2 {
+  margin: 6px 0 18px;
+  color: #211a31;
+  font-size: 23px;
+}
+
+.user-booking-dialog__summary {
+  margin: 8px 0;
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.user-booking-dialog__hint {
+  color: #71677f;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.user-booking-dialog__confirmation {
+  display: grid;
+  grid-template-columns: minmax(0, 115px) minmax(0, 1fr);
+  gap: 20px;
+}
+
+.user-booking-dialog__poster .user-event-card__poster-frame {
+  border-radius: 10px;
+}
+
+.user-booking-dialog__confirmation h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.user-booking-dialog__facts {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.user-booking-dialog__facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.user-booking-dialog__facts dt {
+  color: #71677f;
+}
+
+.user-booking-dialog__facts dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.user-booking-dialog__error {
+  border-radius: 9px;
+  background: #fff1f3;
+  padding: 10px 12px;
+  color: #96384b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.user-booking-dialog__error p {
+  margin: 0;
+}
+
+.user-booking-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.user-booking-dialog__actions button,
+.user-booking-dialog__actions a {
+  min-height: 42px;
+  box-sizing: border-box;
+  border: 1px solid #dacbe9;
+  border-radius: 9px;
+  background: #fff;
+  padding: 11px 15px;
+  color: #684493;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.user-booking-dialog__actions .user-booking-dialog__primary {
+  border-color: #7044b5;
+  background: #7044b5;
+  color: #fff;
+}
+
+.user-booking-dialog__actions button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.user-booking-dialog button:focus-visible,
+.user-booking-dialog a:focus-visible {
+  outline: 3px solid #bba2e2;
+  outline-offset: 3px;
+}

@@ -114,14 +114,60 @@ describe("event routes", () => {
     vi.unstubAllEnvs();
   });
 
-  it("allows public browsing of published events", async () => {
+  it("requires authentication for the upcoming event listing", async () => {
+    expect((await request(app).get("/api/events")).status).toBe(401);
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+
+  it("lists only upcoming published events for authenticated users", async () => {
+    const authorization = authenticateAs("USER");
     pool.query.mockResolvedValueOnce({ rows: [eventRow] });
 
-    const response = await request(app).get("/api/events");
+    const response = await request(app).get("/api/events").set("Authorization", authorization);
 
     expect(response.status).toBe(200);
     expect(response.body.events).toEqual([eventRow]);
-    expect(pool.query.mock.calls[0][0]).toMatch(/is_published\s*=\s*TRUE/i);
+    expect(pool.query.mock.calls[1][0]).toMatch(/is_published\s*=\s*TRUE/i);
+    expect(pool.query.mock.calls[1][0]).toMatch(/starts_at\s*>\s*statement_timestamp\(\)/i);
+  });
+
+  it("searches upcoming events with all supplied filters using parameterized values", async () => {
+    const authorization = authenticateAs("USER");
+    pool.query.mockResolvedValueOnce({ rows: [eventRow] });
+    const response = await request(app).get("/api/events/search")
+      .set("Authorization", authorization)
+      .query({ name: "test", venue: "Hall", category: "Music", startDate: "2099-01-01",
+        endDate: "2099-12-31", minPrice: "5.00", maxPrice: "50.00" });
+    expect(response.status).toBe(200);
+    expect(response.body.events).toEqual([eventRow]);
+    const [sql, values] = pool.query.mock.calls[1];
+    expect(sql).toMatch(/starts_at\s*>\s*statement_timestamp\(\)/i);
+    expect(sql).toMatch(/title\s+ILIKE/i);
+    expect(sql).toMatch(/venue\s+ILIKE/i);
+    expect(sql).toMatch(/category/i);
+    expect(sql).toMatch(/ticket_price\s*>=/i);
+    expect(sql).toMatch(/ticket_price\s*<=/i);
+    expect(values).toHaveLength(7);
+    expect(sql).not.toContain("Hall");
+  });
+
+  it.each([
+    { startDate: "2099-02-30" },
+    { startDate: "2099-03-01", endDate: "2099-02-01" },
+    { minPrice: "-1" },
+    { minPrice: "20", maxPrice: "10" },
+    { name: ["one", "two"] },
+  ])("rejects invalid search filters: %o", async (query) => {
+    const authorization = authenticateAs("USER");
+    const response = await request(app).get("/api/events/search").set("Authorization", authorization).query(query);
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBeTruthy();
+    expect(pool.query).toHaveBeenCalledOnce();
+  });
+
+  it("requires authentication for event search", async () => {
+    expect((await request(app).get("/api/events/search")).status).toBe(401);
+    expect(pool.query).not.toHaveBeenCalled();
   });
 
   it("allows public viewing of published event details", async () => {
@@ -151,15 +197,33 @@ describe("event routes", () => {
   });
 
   it("returns null poster fields for existing events without images", async () => {
+    const authorization = authenticateAs("USER");
     pool.query.mockResolvedValueOnce({ rows: [eventRow] });
 
-    const response = await request(app).get("/api/events");
+    const response = await request(app).get("/api/events").set("Authorization", authorization);
 
     expect(response.status).toBe(200);
     expect(response.body.events[0]).toMatchObject({
       poster_url: null,
       poster_public_id: null,
     });
+  });
+
+  it("allows an ADMIN to update an event with PUT", async () => {
+    const authorization = authenticateAs("ADMIN");
+    pool.query.mockResolvedValueOnce({ rows: [{ ...eventRow, title: "Updated" }] });
+    const response = await request(app).put("/api/events/3").set("Authorization", authorization)
+      .send({ title: "Updated" });
+    expect(response.status).toBe(200);
+    expect(response.body.event.title).toBe("Updated");
+    expect(pool.query.mock.calls.some(([sql]) => /UPDATE events/i.test(sql))).toBe(true);
+  });
+
+  it("does not allow a USER to update an event with PUT", async () => {
+    const authorization = authenticateAs("USER");
+    const response = await request(app).put("/api/events/3").set("Authorization", authorization)
+      .send({ title: "Updated" });
+    expect(response.status).toBe(403);
   });
 
   it("allows an ADMIN to list manageable events, including unpublished events", async () => {

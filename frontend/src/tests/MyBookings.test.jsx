@@ -78,7 +78,7 @@ describe('MyBookings', () => {
     expect(within(second).getByRole('img', { name: /poster unavailable for film night/i })).toBeVisible();
   });
 
-  it('organizes upcoming, past, and cancelled bookings without hiding cancelled records', async () => {
+  it('organizes upcoming and past bookings while hiding cancelled bookings', async () => {
     listMyBookings.mockResolvedValue([
       booking(),
       booking({ id: '43', title: 'Past Event', starts_at: '2000-01-01T10:00:00.000Z' }),
@@ -86,11 +86,9 @@ describe('MyBookings', () => {
     ]);
     renderPage();
 
-    const cancelled = await screen.findByRole('article', { name: /cancelled event/i });
+    await screen.findByRole('article', { name: /summer jazz night/i });
     expect(within(screen.getByRole('region', { name: /past bookings/i })).getByText('Past Event')).toBeVisible();
-    expect(within(screen.getByRole('region', { name: /cancelled bookings/i })).getByRole('article')).toBe(cancelled);
-    expect(within(cancelled).getByText('CANCELLED')).toBeVisible();
-    expect(within(cancelled).queryByRole('link', { name: /view event details/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: /cancelled event/i })).not.toBeInTheDocument();
   });
 
   it('does not round large stored totals', async () => {
@@ -153,10 +151,9 @@ describe('MyBookings', () => {
 
     const upcoming = await screen.findByRole('article', { name: /summer jazz night/i });
     const past = screen.getByRole('article', { name: /past event/i });
-    const cancelled = screen.getByRole('article', { name: /cancelled event/i });
     expect(within(upcoming).getByRole('button', { name: /cancel booking/i })).toBeVisible();
     expect(within(past).queryByRole('button', { name: /cancel booking/i })).not.toBeInTheDocument();
-    expect(within(cancelled).queryByRole('button', { name: /cancel booking/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: /cancelled event/i })).not.toBeInTheDocument();
   });
 
   it('asks for confirmation before cancellation and allows backing out', async () => {
@@ -198,10 +195,8 @@ describe('MyBookings', () => {
 
     await act(async () => resolveCancellation({ id: '42', status: 'CANCELLED' }));
     expect(await screen.findByRole('status')).toHaveTextContent(/booking.*cancelled/i);
-    const cancelled = within(screen.getByRole('region', { name: /cancelled bookings/i })).getByRole('article');
-    expect(within(cancelled).getByText('CANCELLED')).toBeVisible();
-    expect(within(cancelled).getByRole('img', { name: /summer jazz night poster/i })).toHaveAttribute('src', item.poster_url);
-    expect(within(cancelled).queryByRole('button', { name: /cancel booking/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    expect(screen.getByText(/your bookings will appear here/i)).toBeVisible();
     expect(listMyBookings).toHaveBeenCalledTimes(2);
   });
 
@@ -232,7 +227,8 @@ describe('MyBookings', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not confirm.*refresh/i);
     expect(screen.getByRole('button', { name: /confirm cancellation/i })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: /refresh.*history/i }));
-    expect(await screen.findByText('CANCELLED')).toBeVisible();
+    expect(await screen.findByText(/booking is cancelled/i)).toBeVisible();
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
     expect(cancelBooking).toHaveBeenCalledOnce();
   });
 
@@ -249,9 +245,9 @@ describe('MyBookings', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /confirm cancellation/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/cancelled.*history.*refresh/i);
-    expect(screen.getByText('CANCELLED')).toBeVisible();
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /retry.*refresh/i }));
-    expect(await screen.findByText('CANCELLED')).toBeVisible();
+    expect(await screen.findByText(/your bookings will appear here/i)).toBeVisible();
     expect(listMyBookings).toHaveBeenCalledTimes(3);
   });
 
@@ -269,6 +265,22 @@ describe('MyBookings', () => {
       await act(async () => { vi.advanceTimersByTime(1000); });
       expect(confirm).toBeDisabled();
       expect(screen.getByText(/event has already started/i)).toBeVisible();
+      expect(cancelBooking).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('removes the cancel button as soon as the event starts', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2099-08-15T18:29:59.000Z'));
+      listMyBookings.mockResolvedValue([booking()]);
+      renderPage();
+      await act(async () => {});
+      expect(screen.getByRole('button', { name: /cancel booking/i })).toBeVisible();
+      await act(async () => { vi.advanceTimersByTime(1000); });
+      expect(screen.queryByRole('button', { name: /cancel booking/i })).not.toBeInTheDocument();
       expect(cancelBooking).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();

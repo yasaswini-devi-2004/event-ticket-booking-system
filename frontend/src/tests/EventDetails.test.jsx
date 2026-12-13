@@ -226,7 +226,7 @@ describe('EventDetails', () => {
     expect(within(confirmation).getByText('2', { selector: 'dd' })).toBeVisible();
     expect(within(confirmation).getByText('₹2,480.00')).toBeVisible();
     expect(within(confirmation).getByText('Confirmed')).toBeVisible();
-    expect(within(confirmation).getByText(/no payment was processed/i)).toBeVisible();
+    expect(within(confirmation).getByText(/your tickets are booked/i)).toBeVisible();
     expect(within(confirmation).getByRole('time')).toHaveAttribute(
       'dateTime',
       '2098-01-02T10:00:00.000Z',

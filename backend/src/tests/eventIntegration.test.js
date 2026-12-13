@@ -110,7 +110,7 @@ describe.skipIf(!databaseUrl)("event and booking PostgreSQL integration", () => 
       ...poster("first"),
     };
 
-    expect((await request(app).get("/api/events")).body.events).toEqual([]);
+    expect((await request(app).get("/api/events").set("Authorization", user)).body.events).toEqual([]);
     expect((await request(app).post("/api/events").send(event)).status).toBe(401);
     expect((await request(app).post("/api/events").set("Authorization", user).send(event)).status).toBe(403);
 
@@ -125,11 +125,19 @@ describe.skipIf(!databaseUrl)("event and booking PostgreSQL integration", () => 
       tickets_sold: 0,
       is_published: true,
     });
-    response = await request(app).get("/api/events");
+    response = await request(app).get("/api/events").set("Authorization", user);
     expect(response.body.events).toHaveLength(1);
     expect(response.body.events[0].poster_url).toBe(event.posterUrl);
+    response = await request(app).get("/api/events/search").set("Authorization", user)
+      .query({ name: "integration", venue: "Test", category: "music", startDate: "2099-01-01",
+        endDate: "2099-01-01", minPrice: "12", maxPrice: "13" });
+    expect(response.status).toBe(200);
+    expect(response.body.events).toHaveLength(1);
+    response = await request(app).get("/api/events/search").set("Authorization", user)
+      .query({ name: "%" });
+    expect(response.body.events).toEqual([]);
 
-    response = await request(app).patch(`/api/events/${eventId}`).set("Authorization", admin)
+    response = await request(app).put(`/api/events/${eventId}`).set("Authorization", admin)
       .send({ title: "Updated Event", ...poster("shared") });
     expect(response.status).toBe(200);
     expect(response.body.event).toMatchObject({
@@ -159,11 +167,12 @@ describe.skipIf(!databaseUrl)("event and booking PostgreSQL integration", () => 
       .set("Authorization", admin).send({ seats: 2 });
     expect(response.body.event.capacity).toBe(5);
     const csrf = createCsrfToken();
-    response = await request(app).post("/api/bookings")
+    response = await request(app).post(`/api/events/${eventId}/book`)
       .set("Cookie", `access_token=${token(2, "USER")}; csrf_token=${csrf}`)
-      .set("X-CSRF-Token", csrf).send({ eventId, quantity: 2 });
+      .set("X-CSRF-Token", csrf).send({ tickets: 2 });
     expect(response.status).toBe(201);
     expect(response.body.booking.total_price).toBe("24.68");
+    expect(response.body.booking.status).toBe("CONFIRMED");
     const bookingId = response.body.booking.id;
     expect((await request(app).get(`/api/events/${eventId}`)).body.event.tickets_sold).toBe(2);
     expect((await request(app).post(`/api/bookings/${bookingId}/cancel`).set("Authorization", other)).status)
@@ -188,7 +197,7 @@ describe.skipIf(!databaseUrl)("event and booking PostgreSQL integration", () => 
 
     expect((await request(app).delete(`/api/events/${secondEventId}`).set("Authorization", admin)).status)
       .toBe(204);
-    expect((await request(app).get("/api/events")).body.events).toEqual([]);
+    expect((await request(app).get("/api/events").set("Authorization", user)).body.events).toEqual([]);
     response = await request(app).post("/api/events").set("Authorization", admin)
       .send({
         ...event,
@@ -198,7 +207,7 @@ describe.skipIf(!databaseUrl)("event and booking PostgreSQL integration", () => 
       });
     expect(response.status).toBe(201);
     expect(response.body.event.poster_url).toBeNull();
-    expect((await request(app).get("/api/events")).body.events[0].poster_url).toBeNull();
+    expect((await request(app).get("/api/events").set("Authorization", user)).body.events[0].poster_url).toBeNull();
   }, 30000);
 
   it("serializes concurrent poster-reference operations across database connections", async () => {

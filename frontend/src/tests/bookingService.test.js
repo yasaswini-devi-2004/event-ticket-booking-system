@@ -20,6 +20,7 @@ describe('booking service', () => {
       unit_price: '20.00',
       total_price: '40.00',
       created_at: '2098-01-02T10:00:00.000Z',
+      status: 'CONFIRMED',
     };
     apiRequest.mockResolvedValue({ booking });
     const listener = vi.fn();
@@ -40,6 +41,14 @@ describe('booking service', () => {
     await expect(createBooking({ eventId: '7', quantity: 2 })).rejects.toThrow(
       /booking.*may.*created/i,
     );
+  });
+
+  it('does not present a non-confirmed booking as confirmed', async () => {
+    apiRequest.mockResolvedValue({ booking: {
+      id: '42', event_id: '7', quantity: 2, total_price: '40.00',
+      created_at: '2098-01-02T10:00:00.000Z', status: 'CANCELLED',
+    } });
+    await expect(createBooking({ eventId: '7', quantity: 2 })).rejects.toThrow(/response was incomplete/i);
   });
 
   it('propagates booking API failures', async () => {

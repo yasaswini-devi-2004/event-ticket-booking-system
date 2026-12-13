@@ -11,6 +11,7 @@ import {
   getPublishedEvent,
   listManageableEvents,
   listPublishedEvents,
+  searchPublishedEvents,
   setEventAvailability,
   updateEvent,
 } from "../services/eventService.js";
@@ -26,6 +27,7 @@ import {
   validateAddSeatsInput,
   validateAvailabilityInput,
   validateEventInput,
+  validateEventSearch,
 } from "../validators/eventValidation.js";
 
 function handleEventError(res, error) {
@@ -67,6 +69,16 @@ export async function listEvents(_req, res) {
     return res.status(200).json({ events });
   } catch (error) {
     return handleEventError(res, error);
+  }
+}
+
+export async function searchEvents(req, res) {
+  const { data, error } = validateEventSearch(req.query);
+  if (error) return res.status(400).json({ message: error });
+  try {
+    return res.status(200).json({ events: await searchPublishedEvents(data) });
+  } catch (serviceError) {
+    return handleEventError(res, serviceError);
   }
 }
 
