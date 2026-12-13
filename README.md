@@ -4,10 +4,6 @@ A React and Express application for managing events and booking tickets with
 PostgreSQL. Admins manage events and optional Cloudinary posters; users browse
 events, book available tickets, and view their bookings. Bookings are
 confirmed directly without a payment gateway.
-###To access the admin dashboard use the credentials 
-###  Email : lakshmi@gmail.com
-###  Password : Ramkanha03
-
 
 ## Local setup
 
@@ -30,6 +26,10 @@ confirmed directly without a payment gateway.
    not at `http://localhost:3000`, set `VITE_API_BASE_URL` in the frontend's
    local environment. This value is public; do not put secrets in frontend
    environment variables.
+
+###To access the admin dashboard use the credentials 
+###  Email : lakshmi@gmail.com
+###  Password : Ramkanha03
 
 The Vercel configuration proxies `/api` to Render so authentication and CSRF
 cookies remain same-origin. Remove `VITE_API_BASE_URL` from Vercel environment
