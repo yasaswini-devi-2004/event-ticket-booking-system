@@ -180,7 +180,7 @@ describe('frontend authentication flow', () => {
     renderAt('/dashboard');
 
     expect(
-      await screen.findByRole('heading', { name: /user dashboard/i }),
+      await screen.findByRole('heading', { name: /browse events/i }),
     ).toBeInTheDocument();
     const userNavigation = screen.getByRole('navigation', {
       name: /user navigation/i,
@@ -258,7 +258,7 @@ describe('frontend authentication flow', () => {
     renderAt('/admin');
 
     expect(
-      await screen.findByRole('heading', { name: /user dashboard/i }),
+      await screen.findByRole('heading', { name: /browse events/i }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /admin/i }),
@@ -279,7 +279,7 @@ describe('frontend authentication flow', () => {
     renderAt('/admin/bookings');
 
     expect(
-      await screen.findByRole('heading', { name: /user dashboard/i }),
+      await screen.findByRole('heading', { name: /browse events/i }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('heading', { name: /admin dashboard/i }),

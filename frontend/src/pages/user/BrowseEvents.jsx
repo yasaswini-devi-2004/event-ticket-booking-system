@@ -105,18 +105,12 @@ export default function BrowseEvents() {
   }
 
   return (
-    <section aria-labelledby="user-dashboard-title" className="user-page">
-      <header className="user-page__heading">
-        <p className="user-page__eyebrow">YOUR EVENT SPACE</p>
-        <h1 id="user-dashboard-title">User Dashboard</h1>
-        <p>Discover experiences and find your next event.</p>
-      </header>
-
+    <div className="user-page">
       <section aria-labelledby="browse-events-title" className="user-events">
         <div className="user-events__heading">
           <div>
             <p className="user-page__eyebrow">FIND YOUR NEXT EXPERIENCE</p>
-            <h2 id="browse-events-title">Browse Events</h2>
+            <h1 id="browse-events-title">Browse Events</h1>
           </div>
           <Link className="user-events__bookings-link" to="/dashboard/bookings">
             My Bookings
@@ -274,68 +268,70 @@ export default function BrowseEvents() {
                   className="user-event-card"
                   key={event.id}
                 >
-                  <EventPoster eventName={eventName} posterUrl={event.poster_url} />
-                  <div className="user-event-card__body">
-                    <div className="user-event-card__topline">
-                      <span className="user-event-card__category">
-                        {event.category || 'Uncategorized'}
-                      </span>
-                      <span className="user-event-card__seats">
-                        {availableSeats} seats available
-                      </span>
-                    </div>
-                    <h3
-                      className="user-event-card__title"
-                      id={`user-event-title-${event.id}`}
-                    >
-                      {eventName}
-                    </h3>
-                    <p className="user-event-card__description">
-                      {event.description || 'Event details will be announced soon.'}
-                    </p>
-                    <dl className="user-event-card__details">
-                      <div>
-                        <dt>Date &amp; time</dt>
-                        <dd>
-                          <time dateTime={event.starts_at}>
-                            {formatEventDateTime(event.starts_at)}
-                          </time>
-                          {event.ends_at && (
-                            <>
-                              <span aria-hidden="true"> – </span>
-                              <time dateTime={event.ends_at}>
-                                {formatEventDateTime(event.ends_at)}
-                              </time>
-                            </>
-                          )}
-                        </dd>
+                  <Link
+                    aria-label={`View details for ${eventName}`}
+                    className="user-event-card__card-link"
+                    to={`/dashboard/events/${encodeURIComponent(event.id)}`}
+                  >
+                    <EventPoster eventName={eventName} posterUrl={event.poster_url} />
+                    <div className="user-event-card__body">
+                      <div className="user-event-card__topline">
+                        <span className="user-event-card__category">
+                          {event.category || 'Uncategorized'}
+                        </span>
+                        <span className="user-event-card__seats">
+                          {availableSeats} seats available
+                        </span>
                       </div>
-                      <div>
-                        <dt>Venue</dt>
-                        <dd>{event.venue || 'Venue to be announced'}</dd>
-                      </div>
-                    </dl>
-                    <div className="user-event-card__footer">
-                      <p className="user-event-card__price">
-                        {formatTicketPrice(event.ticket_price)}
-                        <span> per ticket</span>
-                      </p>
-                      <Link
-                        aria-label={`View details for ${eventName}`}
-                        className="user-event-card__link"
-                        to={`/dashboard/events/${encodeURIComponent(event.id)}`}
+                      <h2
+                        className="user-event-card__title"
+                        id={`user-event-title-${event.id}`}
                       >
-                        View Details
-                        <span aria-hidden="true">→</span>
-                      </Link>
+                        {eventName}
+                      </h2>
+                      <p className="user-event-card__description">
+                        {event.description || 'Event details will be announced soon.'}
+                      </p>
+                      <dl className="user-event-card__details">
+                        <div>
+                          <dt>Date &amp; time</dt>
+                          <dd>
+                            <time dateTime={event.starts_at}>
+                              {formatEventDateTime(event.starts_at)}
+                            </time>
+                            {event.ends_at && (
+                              <>
+                                <span aria-hidden="true"> – </span>
+                                <time dateTime={event.ends_at}>
+                                  {formatEventDateTime(event.ends_at)}
+                                </time>
+                              </>
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Venue</dt>
+                          <dd>{event.venue || 'Venue to be announced'}</dd>
+                        </div>
+                      </dl>
+                      <div className="user-event-card__footer">
+                        <p className="user-event-card__price">
+                          {formatTicketPrice(event.ticket_price)}
+                          <span> per ticket</span>
+                        </p>
+                        <span className="user-event-card__link">
+                          View Details
+                          <span aria-hidden="true">→</span>
+                        </span>
+                      </div>
                     </div>
-                  </div>
+                  </Link>
                 </article>
               );
             })}
           </div>
         )}
       </section>
-    </section>
+    </div>
   );
 }

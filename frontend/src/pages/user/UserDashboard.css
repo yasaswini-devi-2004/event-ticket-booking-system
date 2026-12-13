@@ -432,7 +432,7 @@
   margin: 0;
 }
 
-.user-events__heading h2 {
+.user-events__heading h1 {
   margin: 7px 0 0;
   color: #2b2239;
   font-size: 22px;
@@ -599,6 +599,20 @@
   transform: translateY(-4px);
   border-color: #dfd1ef;
   box-shadow: 0 16px 32px rgb(48 34 69 / 12%);
+}
+
+.user-event-card__card-link {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+
+.user-event-card__card-link:focus-visible {
+  outline: 3px solid #bba2e2;
+  outline-offset: -3px;
 }
 
 .user-event-card__poster-frame {
@@ -774,7 +788,7 @@
   white-space: nowrap;
 }
 
-.user-event-card__link:hover {
+.user-event-card__card-link:hover .user-event-card__link {
   border-color: #5d369a;
   background: #5d369a;
 }
@@ -1166,7 +1180,6 @@
 }
 
 .user-events__bookings-link:focus-visible,
-.user-event-card__link:focus-visible,
 .user-event-details__back:focus-visible,
 .user-event-booking__quantity button:focus-visible,
 .user-event-booking__submit:focus-visible,

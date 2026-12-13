@@ -100,6 +100,63 @@ describe('BrowseEvents', () => {
     vi.resetAllMocks();
   });
 
+  it('uses Browse Events as the page heading without a User Dashboard heading', async () => {
+    listPublishedEvents.mockResolvedValue([]);
+    renderBrowseEvents();
+
+    expect(await screen.findByRole('heading', { name: /browse events/i, level: 1 })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: /user dashboard/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['poster', (card) => within(card).getByRole('img', { name: /summer jazz night poster/i })],
+    ['title', (card) => within(card).getByRole('heading', { name: /summer jazz night/i })],
+    ['venue', (card) => within(card).getByText('Riverside Hall')],
+  ])('opens the selected event when clicking its %s', async (_part, target) => {
+    const event = createEvent({ poster_url: 'https://images.example.test/jazz.jpg' });
+    listPublishedEvents.mockResolvedValue([event]);
+    getPublishedEvent.mockResolvedValue(event);
+    const user = userEvent.setup();
+    renderBrowseEvents();
+
+    const card = await screen.findByRole('article', { name: /summer jazz night/i });
+    await user.click(target(card));
+
+    expect(await screen.findByRole('heading', { name: event.title })).toBeInTheDocument();
+    expect(getPublishedEvent).toHaveBeenCalledWith('7');
+  });
+
+  it('opens the event card using the keyboard', async () => {
+    const event = createEvent();
+    listPublishedEvents.mockResolvedValue([event]);
+    getPublishedEvent.mockResolvedValue(event);
+    const user = userEvent.setup();
+    renderBrowseEvents();
+
+    const link = await screen.findByRole('link', { name: /view details for summer jazz night/i });
+    link.focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByRole('heading', { name: event.title })).toBeInTheDocument();
+    expect(getPublishedEvent).toHaveBeenCalledWith('7');
+  });
+
+  it('opens the matching event when clicking a filtered card', async () => {
+    const event = createEvent({ id: 22, title: 'Tech Expo', venue: 'Convention Center' });
+    listPublishedEvents.mockResolvedValue([createEvent(), event]);
+    getPublishedEvent.mockResolvedValue(event);
+    const user = userEvent.setup();
+    renderBrowseEvents();
+
+    await screen.findByRole('article', { name: /summer jazz night/i });
+    await user.type(screen.getByRole('searchbox', { name: /search events/i }), 'tech');
+    const card = screen.getByRole('article', { name: /tech expo/i });
+    await user.click(within(card).getByText('Convention Center'));
+
+    expect(await screen.findByRole('heading', { name: 'Tech Expo' })).toBeInTheDocument();
+    expect(getPublishedEvent).toHaveBeenCalledWith('22');
+  });
+
   it('retrieves and displays event details and opens the event details page', async () => {
     const event = createEvent({
       poster_url: 'https://res.cloudinary.com/demo/image/upload/events/summer.jpg',
