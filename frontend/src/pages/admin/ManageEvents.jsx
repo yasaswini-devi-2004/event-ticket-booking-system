@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import EventTable from '../../components/admin/EventTable.jsx';
+import useEventRefresh from '../../hooks/useEventRefresh.js';
 import {
   addAdminEventSeats,
   deleteAdminEvent,
@@ -36,6 +37,9 @@ function getPreviewCapacity(event, seatsToAdd) {
 
 export default function ManageEvents() {
   const location = useLocation();
+  const {
+    refreshKey, refresh, refreshPending, startRequest, finishRequest,
+  } = useEventRefresh();
   const [events, setEvents] = useState([]);
   const [successMessage, setSuccessMessage] = useState(
     () => location.state?.success || '',
@@ -44,7 +48,6 @@ export default function ManageEvents() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [retryCount, setRetryCount] = useState(0);
   const [deleteCandidate, setDeleteCandidate] = useState(null);
   const [deleteError, setDeleteError] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
@@ -59,14 +62,20 @@ export default function ManageEvents() {
   useEffect(() => {
     let active = true;
 
-    listAdminEvents()
+    Promise.resolve()
+      .then(() => {
+        if (!active) return null;
+        startRequest();
+        return listAdminEvents();
+      })
       .then((result) => {
-        if (active) {
+        if (active && !refreshPending.current) {
           setEvents(result);
+          setError('');
         }
       })
       .catch((requestError) => {
-        if (active) {
+        if (active && !refreshPending.current) {
           setError(
             requestError instanceof Error && requestError.message
               ? requestError.message
@@ -77,13 +86,14 @@ export default function ManageEvents() {
       .finally(() => {
         if (active) {
           setLoading(false);
+          finishRequest();
         }
       });
 
     return () => {
       active = false;
     };
-  }, [retryCount]);
+  }, [refreshKey, refreshPending, startRequest, finishRequest]);
 
   useEffect(() => {
     if (!successMessage) {
@@ -124,11 +134,11 @@ export default function ManageEvents() {
 
     try {
       await deleteAdminEvent(event.id);
+      setEvents((current) => current.filter((item) => String(item.id) !== String(event.id)));
       setDeleteCandidate(null);
       setSuccessMessage(`${eventName} was deleted successfully.`);
-      setLoading(true);
       setError('');
-      setRetryCount((count) => count + 1);
+      refresh();
     } catch (requestError) {
       setDeleteError(
         requestError instanceof Error && requestError.message
@@ -168,15 +178,20 @@ export default function ManageEvents() {
     setSeatsRequireLogin(false);
 
     try {
-      await addAdminEventSeats(event.id, seats);
+      const result = await addAdminEventSeats(event.id, seats);
+      if (!result?.event || String(result.event.id) !== String(event.id)) {
+        throw new Error('Seats may have been added, but the updated event could not be verified. Refresh the event list before retrying.');
+      }
+      setEvents((current) =>
+        current.map((item) => String(item.id) === String(event.id) ? result.event : item),
+      );
       setSeatsCandidate(null);
       setSeatsToAdd('');
       setSuccessMessage(
         `${seats} ${seats === 1 ? 'seat' : 'seats'} added to ${eventName} successfully.`,
       );
-      setLoading(true);
       setError('');
-      setRetryCount((count) => count + 1);
+      refresh();
     } catch (requestError) {
       const sessionExpired = requestError?.status === 401;
       setSeatsRequireLogin(sessionExpired);
@@ -259,7 +274,7 @@ export default function ManageEvents() {
             onClick={() => {
               setLoading(true);
               setError('');
-              setRetryCount((count) => count + 1);
+              refresh();
             }}
             type="button"
           >

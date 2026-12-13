@@ -158,11 +158,17 @@ describe('AdminDashboard', () => {
     ).toHaveAttribute('aria-current', 'page');
   });
 
-  it('uses the existing auth logout action and returns to login', async () => {
+  it('asks the admin for confirmation before logging out', async () => {
     const user = userEvent.setup();
     renderDashboard();
 
     await user.click(screen.getByRole('button', { name: /log out/i }));
+    const dialog = screen.getByRole('dialog', { name: /log out/i });
+    expect(logout).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: /stay signed in/i }));
+    expect(logout).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /log out/i }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /yes, log out/i }));
 
     await waitFor(() => {
       expect(logout).toHaveBeenCalledOnce();

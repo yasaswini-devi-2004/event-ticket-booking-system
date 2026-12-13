@@ -3,17 +3,34 @@
 
 ## Authentication
 
-The frontend talks to the backend using `VITE_API_BASE_URL`. It defaults to
-`http://localhost:3000`; this variable contains only the API address, never a
-JWT secret.
+The frontend talks to the backend using `VITE_API_BASE_URL` when specified.
+Otherwise it uses `http://localhost:3000` during development and same-origin
+`/api` requests in production. This variable contains only an API address,
+never a JWT secret.
 
 The backend stores the access JWT in an HttpOnly, SameSite=Lax cookie and adds
 the Secure attribute in production. The frontend does not read or persist the
 JWT. It sends requests with browser credentials enabled and mirrors the signed
 CSRF cookie in the `X-CSRF-Token` header for state-changing requests.
 
-For deployments, configure the backend `FRONTEND_ORIGIN` to the exact frontend
-origin and serve the frontend and API over HTTPS.
+For the Vercel deployment, `vercel.json` proxies `/api` to the Render backend
+and serves the application for client-side routes. Set the Vercel project root
+directory to `frontend` and remove `VITE_API_BASE_URL` from Vercel environment
+variables so production requests use the proxy; redeploy after changes. Set
+Render's `NODE_ENV` to `production` and `FRONTEND_ORIGIN` to the exact Vercel
+origin. If the Render service URL changes, update the proxy destination.
+Serve both services over HTTPS.
+
+## Event synchronization
+
+The admin create form publishes events immediately. Both event lists fetch
+current data when opened, when the tab regains focus, and after event or
+booking changes. Visible tabs also refresh every 60 seconds so changes from
+other browsers become visible; hidden tabs refresh when shown again. Same-origin
+tabs use `BroadcastChannel` when available. Overlapping refreshes are
+coalesced, and an unresponsive listing request times out with a retry option.
+Posters come from the event's stored Cloudinary URL, and seat availability
+comes from the backend's capacity and tickets-sold fields.
 
 ## Styling with Tailwind CSS
 

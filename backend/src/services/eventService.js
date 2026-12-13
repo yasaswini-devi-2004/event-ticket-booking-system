@@ -5,11 +5,15 @@ import {
   EventDataConflictError,
   EventNotFoundError,
 } from "./eventErrors.js";
+import {
+  removeUnusedPoster,
+  withPosterReferenceLock,
+} from "./posterReferences.js";
 
 const EVENT_COLUMNS =
-  "id, event_code, title, category, description, venue, starts_at, ends_at, ticket_price, capacity, tickets_sold, is_published, is_available, created_at, updated_at";
+  "id, event_code, title, category, description, venue, starts_at, ends_at, ticket_price, capacity, tickets_sold, is_published, is_available, poster_url, poster_public_id, created_at, updated_at";
 const MANAGEABLE_EVENT_COLUMNS =
-  "id, event_code, title, category, venue, starts_at, ends_at, ticket_price, capacity, tickets_sold, is_published, is_available";
+  "id, event_code, title, category, description, venue, starts_at, ends_at, ticket_price, capacity, tickets_sold, is_published, is_available, poster_url, poster_public_id";
 
 const UPDATE_COLUMNS = {
   event_code: "event_code",
@@ -23,6 +27,8 @@ const UPDATE_COLUMNS = {
   capacity: "capacity",
   is_published: "is_published",
   is_available: "is_available",
+  poster_url: "poster_url",
+  poster_public_id: "poster_public_id",
 };
 
 export async function listPublishedEvents() {
@@ -30,7 +36,38 @@ export async function listPublishedEvents() {
     `SELECT ${EVENT_COLUMNS}
      FROM events
      WHERE is_published = TRUE AND deleted_at IS NULL
+       AND starts_at > statement_timestamp()
      ORDER BY starts_at ASC`,
+  );
+  return result.rows;
+}
+
+export async function searchPublishedEvents(filters) {
+  const conditions = [
+    "is_published = TRUE",
+    "deleted_at IS NULL",
+    "starts_at > statement_timestamp()",
+  ];
+  const values = [];
+  const add = (value, condition) => {
+    values.push(value);
+    conditions.push(condition.replace("?", `$${values.length}`));
+  };
+  for (const [field, column] of [["name", "title"], ["venue", "venue"]]) {
+    if (filters[field]) {
+      const escaped = filters[field].replace(/[\\%_]/g, "\\$&");
+      add(`%${escaped}%`, `${column} ILIKE ? ESCAPE E'\\\\'`);
+    }
+  }
+  if (filters.category) add(filters.category, "LOWER(category) = LOWER(?)");
+  if (filters.startDate) add(`${filters.startDate}T00:00:00.000Z`, "starts_at >= ?::timestamptz");
+  if (filters.endDate) add(`${filters.endDate}T00:00:00.000Z`, "starts_at < ?::timestamptz + INTERVAL '1 day'");
+  if (filters.minPrice !== undefined) add(filters.minPrice, "ticket_price >= ?::numeric");
+  if (filters.maxPrice !== undefined) add(filters.maxPrice, "ticket_price <= ?::numeric");
+
+  const result = await pool.query(
+    `SELECT ${EVENT_COLUMNS} FROM events WHERE ${conditions.join(" AND ")} ORDER BY starts_at ASC`,
+    values,
   );
   return result.rows;
 }
@@ -63,12 +100,13 @@ export async function getPublishedEvent(eventId) {
 export async function createEvent(data) {
   let result;
   try {
-    result = await pool.query(
+    result = await withPosterReferenceLock(data.poster_public_id, (client) => client.query(
       `INSERT INTO events (
        event_code, title, category, description, venue, starts_at, ends_at,
-       ticket_price, capacity, is_published, is_available
+       ticket_price, capacity, is_published, is_available, poster_url,
+       poster_public_id
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      RETURNING ${EVENT_COLUMNS}`,
       [
         data.event_code,
@@ -82,8 +120,10 @@ export async function createEvent(data) {
         data.capacity,
         data.is_published,
         data.is_available,
+        data.poster_url ?? null,
+        data.poster_public_id ?? null,
       ],
-    );
+    ));
   } catch (error) {
     if (
       error.code === "23505" &&
@@ -106,6 +146,8 @@ export async function createEvent(data) {
 export async function updateEvent(eventId, data) {
   const fields = Object.keys(data);
   const values = [eventId];
+  let previousPosterId;
+  const changesPoster = Object.hasOwn(data, "poster_public_id");
   // SQL parameters protect values; this allow-list protects dynamic column names.
   const assignments = fields.map((field) => {
     const column = UPDATE_COLUMNS[field];
@@ -122,14 +164,36 @@ export async function updateEvent(eventId, data) {
 
   let result;
   try {
-    result = await pool.query(
-      `UPDATE events
-       SET ${assignments.join(", ")}, updated_at = CURRENT_TIMESTAMP
-       WHERE ${whereClause}
-       RETURNING ${EVENT_COLUMNS}`,
-      values,
+    result = await withPosterReferenceLock(
+      data.poster_public_id,
+      async (client) => {
+        if (changesPoster) {
+          const previousPoster = await client.query(
+            "SELECT poster_public_id FROM events WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+            [eventId],
+          );
+          previousPosterId = previousPoster.rows[0]?.poster_public_id;
+        }
+        return client.query(
+          `UPDATE events
+           SET ${assignments.join(", ")}, updated_at = CURRENT_TIMESTAMP
+           WHERE ${whereClause}
+           RETURNING ${EVENT_COLUMNS}`,
+          values,
+        );
+      },
+      changesPoster,
     );
   } catch (error) {
+    if (
+      data.poster_public_id &&
+      data.poster_public_id !== previousPosterId
+    ) {
+      await removeUnusedPoster(
+        data.poster_public_id,
+        "clean up an unused event poster",
+      );
+    }
     if (
       error.code === "23505" &&
       error.constraint === "events_event_code_unique"
@@ -151,7 +215,26 @@ export async function updateEvent(eventId, data) {
   }
 
   if (result.rows[0]) {
+    if (
+      previousPosterId &&
+      previousPosterId !== data.poster_public_id
+    ) {
+      await removeUnusedPoster(
+        previousPosterId,
+        "remove the replaced event poster",
+      );
+    }
     return result.rows[0];
+  }
+
+  if (
+    data.poster_public_id &&
+    data.poster_public_id !== previousPosterId
+  ) {
+    await removeUnusedPoster(
+      data.poster_public_id,
+      "clean up an unused event poster",
+    );
   }
 
   const existing = await pool.query(

@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import EventForm from '../../components/admin/EventForm.jsx';
 import {
   listAdminEvents,
+  uploadAdminEventPoster,
   updateAdminEvent,
 } from '../../services/eventService.js';
 import './ManageEvents.css';
@@ -52,7 +53,16 @@ export default function EditEvent() {
     };
   }, [eventId, retryCount]);
 
-  const handleUpdate = async (eventData) => {
+  const handleUpdate = async (formData) => {
+    const { posterFile, removePoster, ...eventData } = formData;
+    if (posterFile) {
+      const result = await uploadAdminEventPoster(posterFile);
+      eventData.posterUrl = result.poster.url;
+      eventData.posterPublicId = result.poster.publicId;
+    } else if (removePoster) {
+      eventData.posterUrl = null;
+      eventData.posterPublicId = null;
+    }
     await updateAdminEvent(eventId, eventData);
     navigate('/admin/events', {
       replace: true,

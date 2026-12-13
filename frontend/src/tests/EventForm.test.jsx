@@ -1,8 +1,13 @@
 // Tests event form rendering, client validation, and server duplicate-code errors.
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import EventForm from '../components/admin/EventForm.jsx';
 import { ApiError } from '../services/apiClient.js';
 
@@ -31,6 +36,10 @@ async function fillValidForm(user) {
 }
 
 describe('EventForm', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('renders all schema-backed fields and category options', () => {
     renderForm();
 
@@ -152,6 +161,128 @@ describe('EventForm', () => {
     expect(screen.getByLabelText(/event code/i)).toHaveAttribute(
       'aria-invalid',
       'true',
+    );
+  });
+
+  it('previews, replaces, and removes a selected poster image', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi
+        .fn()
+        .mockReturnValueOnce('blob:first-poster')
+        .mockReturnValueOnce('blob:replacement-poster'),
+      revokeObjectURL: vi.fn(),
+    });
+    const onSubmit = renderForm();
+    const imageInput = screen.getByLabelText(/event poster image/i);
+    const firstPoster = new File(['first'], 'first.webp', {
+      type: 'image/webp',
+    });
+    const replacementPoster = new File(['replacement'], 'replacement.png', {
+      type: 'image/png',
+    });
+
+    await user.upload(imageInput, firstPoster);
+    expect(screen.getByRole('img', { name: /poster preview/i })).toHaveAttribute(
+      'src',
+      'blob:first-poster',
+    );
+
+    await user.upload(imageInput, replacementPoster);
+    expect(screen.getByRole('img', { name: /poster preview/i })).toHaveAttribute(
+      'src',
+      'blob:replacement-poster',
+    );
+
+    await user.click(screen.getByRole('button', { name: /remove poster/i }));
+    expect(screen.queryByRole('img', { name: /poster preview/i })).toBeNull();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('rejects unsupported poster formats', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.upload(
+      screen.getByLabelText(/event poster image/i),
+      new File(['animation'], 'poster.gif', { type: 'image/gif' }),
+    );
+
+    expect(
+      await screen.findByText(/jpg, jpeg, png, or webp/i),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: /create event/i }));
+    expect(screen.getByText(/jpg, jpeg, png, or webp/i)).toBeVisible();
+    expect(screen.queryByRole('img', { name: /poster preview/i })).toBeNull();
+  });
+
+  it('rejects poster files larger than 5 MB', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.upload(
+      screen.getByLabelText(/event poster image/i),
+      new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'poster.jpg', {
+        type: 'image/jpeg',
+      }),
+    );
+
+    expect(await screen.findByText(/5 MB or smaller/i)).toBeVisible();
+    expect(screen.queryByRole('img', { name: /poster preview/i })).toBeNull();
+  });
+
+  it('shows the existing poster while editing and passes its removal request', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(
+      <MemoryRouter>
+        <EventForm
+          initialValues={{
+            poster_url: 'https://res.cloudinary.com/demo/poster.jpg',
+            poster_public_id: 'events/poster',
+          }}
+          onSubmit={onSubmit}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('img', { name: /poster preview/i })).toHaveAttribute(
+      'src',
+      'https://res.cloudinary.com/demo/poster.jpg',
+    );
+    await user.click(screen.getByRole('button', { name: /remove poster/i }));
+    await fillValidForm(user);
+    await user.click(screen.getByRole('button', { name: /create event/i }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ removePoster: true }),
+    );
+  });
+
+  it('preserves the current poster when no replacement or removal is selected', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(
+      <MemoryRouter>
+        <EventForm
+          initialValues={{
+            poster_url: 'https://res.cloudinary.com/demo/image/upload/events/poster.jpg',
+            poster_public_id: 'events/poster',
+          }}
+          onSubmit={onSubmit}
+        />
+      </MemoryRouter>,
+    );
+
+    await fillValidForm(user);
+    await user.click(screen.getByRole('button', { name: /create event/i }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.not.objectContaining({
+        posterFile: expect.anything(),
+        removePoster: true,
+      }),
     );
   });
 });

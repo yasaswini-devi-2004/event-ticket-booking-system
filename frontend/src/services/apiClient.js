@@ -1,6 +1,6 @@
 // Sends credentialed API requests with JSON handling and CSRF headers.
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+  import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://localhost:3000' : '');
 
 function getCookie(name) {
   if (typeof document === 'undefined') {
@@ -39,7 +39,8 @@ export async function apiRequest(path, options = {}) {
   if (options.body !== undefined) {
     const isFormData =
       typeof FormData !== 'undefined' && options.body instanceof FormData;
-    if (isFormData || typeof options.body === 'string') {
+    const isBlob = typeof Blob !== 'undefined' && options.body instanceof Blob;
+    if (isFormData || isBlob || typeof options.body === 'string') {
       requestOptions.body = options.body;
     } else {
       headers.set('Content-Type', 'application/json');

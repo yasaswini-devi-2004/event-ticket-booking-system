@@ -12,12 +12,23 @@ import request from "supertest";
 import pool from "../config/db.js";
 import app from "../app.js";
 import { createCsrfToken } from "../security/authCookies.js";
+import {
+  deletePoster,
+  PosterStorageConfigurationError,
+  uploadPoster,
+} from "../services/posterStorage.js";
 
 vi.mock("../config/db.js", () => ({
   default: {
     query: vi.fn(),
     connect: vi.fn(),
   },
+}));
+
+vi.mock("../services/posterStorage.js", async (importOriginal) => ({
+  ...(await importOriginal()),
+  deletePoster: vi.fn(),
+  uploadPoster: vi.fn(),
 }));
 
 const JWT_SECRET = "test-only-jwt-secret";
@@ -46,6 +57,8 @@ const eventRow = {
   tickets_sold: 0,
   is_published: true,
   is_available: true,
+  poster_url: null,
+  poster_public_id: null,
 };
 const manageableEventRow = {
   id: 8,
@@ -71,6 +84,25 @@ function authenticateAs(role) {
   return `Bearer ${token(role)}`;
 }
 
+function mockPosterClient({ row, previousPosterId, references = [], error } = {}) {
+  const client = {
+    query: vi.fn(async (sql) => {
+      if (/SELECT poster_public_id/i.test(sql)) {
+        return { rows: previousPosterId ? [{ poster_public_id: previousPosterId }] : [] };
+      }
+      if (/WHERE poster_public_id/i.test(sql)) return { rows: references };
+      if (/INSERT INTO events|UPDATE events/i.test(sql)) {
+        if (error) throw error;
+        return { rows: [row] };
+      }
+      return { rows: [] };
+    }),
+    release: vi.fn(),
+  };
+  pool.connect.mockResolvedValue(client);
+  return client;
+}
+
 describe("event routes", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -82,14 +114,60 @@ describe("event routes", () => {
     vi.unstubAllEnvs();
   });
 
-  it("allows public browsing of published events", async () => {
+  it("requires authentication for the upcoming event listing", async () => {
+    expect((await request(app).get("/api/events")).status).toBe(401);
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+
+  it("lists only upcoming published events for authenticated users", async () => {
+    const authorization = authenticateAs("USER");
     pool.query.mockResolvedValueOnce({ rows: [eventRow] });
 
-    const response = await request(app).get("/api/events");
+    const response = await request(app).get("/api/events").set("Authorization", authorization);
 
     expect(response.status).toBe(200);
     expect(response.body.events).toEqual([eventRow]);
-    expect(pool.query.mock.calls[0][0]).toMatch(/is_published\s*=\s*TRUE/i);
+    expect(pool.query.mock.calls[1][0]).toMatch(/is_published\s*=\s*TRUE/i);
+    expect(pool.query.mock.calls[1][0]).toMatch(/starts_at\s*>\s*statement_timestamp\(\)/i);
+  });
+
+  it("searches upcoming events with all supplied filters using parameterized values", async () => {
+    const authorization = authenticateAs("USER");
+    pool.query.mockResolvedValueOnce({ rows: [eventRow] });
+    const response = await request(app).get("/api/events/search")
+      .set("Authorization", authorization)
+      .query({ name: "test", venue: "Hall", category: "Music", startDate: "2099-01-01",
+        endDate: "2099-12-31", minPrice: "5.00", maxPrice: "50.00" });
+    expect(response.status).toBe(200);
+    expect(response.body.events).toEqual([eventRow]);
+    const [sql, values] = pool.query.mock.calls[1];
+    expect(sql).toMatch(/starts_at\s*>\s*statement_timestamp\(\)/i);
+    expect(sql).toMatch(/title\s+ILIKE/i);
+    expect(sql).toMatch(/venue\s+ILIKE/i);
+    expect(sql).toMatch(/category/i);
+    expect(sql).toMatch(/ticket_price\s*>=/i);
+    expect(sql).toMatch(/ticket_price\s*<=/i);
+    expect(values).toHaveLength(7);
+    expect(sql).not.toContain("Hall");
+  });
+
+  it.each([
+    { startDate: "2099-02-30" },
+    { startDate: "2099-03-01", endDate: "2099-02-01" },
+    { minPrice: "-1" },
+    { minPrice: "20", maxPrice: "10" },
+    { name: ["one", "two"] },
+  ])("rejects invalid search filters: %o", async (query) => {
+    const authorization = authenticateAs("USER");
+    const response = await request(app).get("/api/events/search").set("Authorization", authorization).query(query);
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBeTruthy();
+    expect(pool.query).toHaveBeenCalledOnce();
+  });
+
+  it("requires authentication for event search", async () => {
+    expect((await request(app).get("/api/events/search")).status).toBe(401);
+    expect(pool.query).not.toHaveBeenCalled();
   });
 
   it("allows public viewing of published event details", async () => {
@@ -100,6 +178,52 @@ describe("event routes", () => {
     expect(response.status).toBe(200);
     expect(response.body.event).toEqual(eventRow);
     expect(pool.query.mock.calls[0][0]).toMatch(/is_published\s*=\s*TRUE/i);
+  });
+
+  it("returns an uploaded poster URL from public event details", async () => {
+    const posterEvent = {
+      ...eventRow,
+      poster_url: "https://res.cloudinary.com/demo/image/upload/events/poster.jpg",
+      poster_public_id: "events/poster",
+    };
+    pool.query.mockResolvedValueOnce({ rows: [posterEvent] });
+
+    const response = await request(app).get("/api/events/3");
+
+    expect(response.status).toBe(200);
+    expect(response.body.event.poster_url).toBe(posterEvent.poster_url);
+    expect(response.body.event.poster_public_id).toBe(posterEvent.poster_public_id);
+    expect(pool.query.mock.calls[0][0]).toMatch(/poster_url/i);
+  });
+
+  it("returns null poster fields for existing events without images", async () => {
+    const authorization = authenticateAs("USER");
+    pool.query.mockResolvedValueOnce({ rows: [eventRow] });
+
+    const response = await request(app).get("/api/events").set("Authorization", authorization);
+
+    expect(response.status).toBe(200);
+    expect(response.body.events[0]).toMatchObject({
+      poster_url: null,
+      poster_public_id: null,
+    });
+  });
+
+  it("allows an ADMIN to update an event with PUT", async () => {
+    const authorization = authenticateAs("ADMIN");
+    pool.query.mockResolvedValueOnce({ rows: [{ ...eventRow, title: "Updated" }] });
+    const response = await request(app).put("/api/events/3").set("Authorization", authorization)
+      .send({ title: "Updated" });
+    expect(response.status).toBe(200);
+    expect(response.body.event.title).toBe("Updated");
+    expect(pool.query.mock.calls.some(([sql]) => /UPDATE events/i.test(sql))).toBe(true);
+  });
+
+  it("does not allow a USER to update an event with PUT", async () => {
+    const authorization = authenticateAs("USER");
+    const response = await request(app).put("/api/events/3").set("Authorization", authorization)
+      .send({ title: "Updated" });
+    expect(response.status).toBe(403);
   });
 
   it("allows an ADMIN to list manageable events, including unpublished events", async () => {
@@ -115,7 +239,8 @@ describe("event routes", () => {
     const listingQuery = pool.query.mock.calls[1][0];
     expect(listingQuery).toMatch(/deleted_at\s+IS NULL/i);
     expect(listingQuery).not.toMatch(/is_published\s*=\s*TRUE/i);
-    expect(listingQuery).not.toMatch(/description|created_at|updated_at/i);
+    expect(listingQuery).toMatch(/description/i);
+    expect(listingQuery).not.toMatch(/created_at|updated_at/i);
   });
 
   it("rejects admin event listing without authentication", async () => {
@@ -160,6 +285,127 @@ describe("event routes", () => {
     expect(pool.query.mock.calls[1][0]).toMatch(/\$1/);
     expect(pool.query.mock.calls[1][1]).toContain(eventData.eventCode);
     expect(pool.query.mock.calls[1][1]).toContain(eventData.category);
+  });
+
+  it("creates an event with an uploaded poster", async () => {
+    const authorization = authenticateAs("ADMIN");
+    vi.stubEnv("CLOUDINARY_CLOUD_NAME", "demo");
+    const posterEvent = {
+      ...eventRow,
+      poster_url: "https://res.cloudinary.com/demo/image/upload/events/poster.jpg",
+      poster_public_id: "events/poster",
+    };
+    const client = mockPosterClient({ row: posterEvent });
+
+    const response = await request(app)
+      .post("/api/events")
+      .set("Authorization", authorization)
+      .send({
+        ...eventData,
+        posterUrl: posterEvent.poster_url,
+        posterPublicId: posterEvent.poster_public_id,
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.event).toMatchObject({
+      poster_url: posterEvent.poster_url,
+      poster_public_id: posterEvent.poster_public_id,
+    });
+    const insert = client.query.mock.calls.find(([sql]) => /INSERT INTO events/i.test(sql));
+    expect(insert[0]).toMatch(/poster_url/i);
+    expect(insert[1]).toContain(posterEvent.poster_url);
+    expect(insert[1]).toContain(posterEvent.poster_public_id);
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringMatching(/pg_advisory_xact_lock/i),
+      ["event-poster:events/poster"],
+    );
+  });
+
+  it("uploads a supported poster image for an ADMIN", async () => {
+    const authorization = authenticateAs("ADMIN");
+    const uploadedPoster = {
+      url: "https://res.cloudinary.com/demo/image/upload/events/poster.jpg",
+      publicId: "events/poster",
+    };
+    uploadPoster.mockResolvedValueOnce(uploadedPoster);
+
+    const response = await request(app)
+      .post("/api/events/poster")
+      .set("Authorization", authorization)
+      .set("Content-Type", "image/jpeg")
+      .send(Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({ poster: uploadedPoster });
+    expect(uploadPoster).toHaveBeenCalledWith(
+      expect.any(Buffer),
+      "image/jpeg",
+    );
+  });
+
+  it("reports missing Cloudinary configuration without returning a generic server error", async () => {
+    const authorization = authenticateAs("ADMIN");
+    uploadPoster.mockRejectedValueOnce(new PosterStorageConfigurationError());
+
+    const response = await request(app)
+      .post("/api/events/poster")
+      .set("Authorization", authorization)
+      .set("Content-Type", "image/jpeg")
+      .send(Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+
+    expect(response.status).toBe(503);
+    expect(response.body.message).toMatch(/configure CLOUDINARY_CLOUD_NAME/i);
+  });
+
+  it("rejects an unsupported poster file type", async () => {
+    const authorization = authenticateAs("ADMIN");
+
+    const response = await request(app)
+      .post("/api/events/poster")
+      .set("Authorization", authorization)
+      .set("Content-Type", "image/gif")
+      .send(Buffer.from("GIF89a"));
+
+    expect(response.status).toBe(415);
+    expect(response.body.message).toMatch(/jpg.*jpeg.*png.*webp/i);
+    expect(uploadPoster).not.toHaveBeenCalled();
+  });
+
+  it("rejects poster files larger than the upload limit", async () => {
+    const authorization = authenticateAs("ADMIN");
+
+    const response = await request(app)
+      .post("/api/events/poster")
+      .set("Authorization", authorization)
+      .set("Content-Type", "image/jpeg")
+      .send(Buffer.alloc(5 * 1024 * 1024 + 1));
+
+    expect(response.status).toBe(413);
+    expect(response.body.message).toMatch(/5 MB/i);
+    expect(uploadPoster).not.toHaveBeenCalled();
+  });
+
+  it("requires ADMIN authorization to upload poster images", async () => {
+    const response = await request(app)
+      .post("/api/events/poster")
+      .set("Content-Type", "image/jpeg")
+      .send(Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+
+    expect(response.status).toBe(401);
+    expect(uploadPoster).not.toHaveBeenCalled();
+  });
+
+  it("rejects poster uploads by a USER", async () => {
+    const authorization = authenticateAs("USER");
+
+    const response = await request(app)
+      .post("/api/events/poster")
+      .set("Authorization", authorization)
+      .set("Content-Type", "image/jpeg")
+      .send(Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+
+    expect(response.status).toBe(403);
+    expect(uploadPoster).not.toHaveBeenCalled();
   });
 
   it("returns a clear conflict when an event code is already in use", async () => {
@@ -301,6 +547,84 @@ describe("event routes", () => {
     expect(updateQuery).toMatch(/event_code\s*=\s*\$2/i);
     expect(updateQuery).not.toMatch(/undefined\s*=/i);
     expect(pool.query.mock.calls[1][1][1]).toBe(eventData.eventCode);
+  });
+
+  it("replaces an event poster when updating an event", async () => {
+    const authorization = authenticateAs("ADMIN");
+    vi.stubEnv("CLOUDINARY_CLOUD_NAME", "demo");
+    const updatedEvent = {
+      ...eventRow,
+      poster_url: "https://res.cloudinary.com/demo/image/upload/events/new.jpg",
+      poster_public_id: "events/new",
+    };
+    const client = mockPosterClient({
+      row: updatedEvent,
+      previousPosterId: "events/old",
+    });
+    deletePoster.mockResolvedValueOnce(undefined);
+
+    const response = await request(app)
+      .patch("/api/events/3")
+      .set("Authorization", authorization)
+      .send({
+        posterUrl: updatedEvent.poster_url,
+        posterPublicId: updatedEvent.poster_public_id,
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.event.poster_url).toBe(updatedEvent.poster_url);
+    expect(client.query.mock.calls.find(([sql]) => /UPDATE events/i.test(sql))[0])
+      .toMatch(/poster_url\s*=/i);
+    expect(deletePoster).toHaveBeenCalledWith("events/old");
+  });
+
+  it("does not delete a replaced poster still referenced by another event", async () => {
+    const authorization = authenticateAs("ADMIN");
+    vi.stubEnv("CLOUDINARY_CLOUD_NAME", "demo");
+    const updatedEvent = {
+      ...eventRow,
+      poster_url: "https://res.cloudinary.com/demo/image/upload/events/new.jpg",
+      poster_public_id: "events/new",
+    };
+    mockPosterClient({
+      row: updatedEvent,
+      previousPosterId: "events/old",
+      references: [{ id: 8 }],
+    });
+
+    const response = await request(app)
+      .patch("/api/events/3")
+      .set("Authorization", authorization)
+      .send({
+        posterUrl: updatedEvent.poster_url,
+        posterPublicId: updatedEvent.poster_public_id,
+      });
+
+    expect(response.status).toBe(200);
+    expect(deletePoster).not.toHaveBeenCalled();
+  });
+
+  it("cleans up a replacement poster when the event update fails", async () => {
+    const authorization = authenticateAs("ADMIN");
+    vi.stubEnv("CLOUDINARY_CLOUD_NAME", "demo");
+    mockPosterClient({
+      previousPosterId: "events/old",
+      error: {
+        code: "23505",
+        constraint: "events_event_code_unique",
+      },
+    });
+
+    const response = await request(app)
+      .patch("/api/events/3")
+      .set("Authorization", authorization)
+      .send({
+        posterUrl: "https://res.cloudinary.com/demo/image/upload/events/new.jpg",
+        posterPublicId: "events/new",
+      });
+
+    expect(response.status).toBe(409);
+    expect(deletePoster).toHaveBeenCalledWith("events/new");
   });
 
   it("validates event update fields before writing", async () => {

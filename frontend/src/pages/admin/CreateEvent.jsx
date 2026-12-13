@@ -1,13 +1,27 @@
 // Submits event creation through the service layer and returns to Manage Events.
 import { Link, useNavigate } from 'react-router-dom';
 import EventForm from '../../components/admin/EventForm.jsx';
-import { createAdminEvent } from '../../services/eventService.js';
+import {
+  createAdminEvent,
+  uploadAdminEventPoster,
+} from '../../services/eventService.js';
 import './ManageEvents.css';
 
 export default function CreateEvent() {
   const navigate = useNavigate();
 
-  const handleCreate = async (eventData) => {
+  const handleCreate = async (formData) => {
+    const { posterFile, removePoster, ...eventData } = formData;
+    eventData.isPublished = true;
+    if (posterFile) {
+      const result = await uploadAdminEventPoster(posterFile);
+      eventData.posterUrl = result.poster.url;
+      eventData.posterPublicId = result.poster.publicId;
+    }
+    if (removePoster) {
+      eventData.posterUrl = null;
+      eventData.posterPublicId = null;
+    }
     await createAdminEvent(eventData);
     navigate('/admin/events', {
       replace: true,

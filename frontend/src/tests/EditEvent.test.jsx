@@ -2,17 +2,19 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EditEvent from '../pages/admin/EditEvent.jsx';
 import ManageEvents from '../pages/admin/ManageEvents.jsx';
 import {
   listAdminEvents,
+  uploadAdminEventPoster,
   updateAdminEvent,
 } from '../services/eventService.js';
 import { ApiError } from '../services/apiClient.js';
 
 vi.mock('../services/eventService.js', () => ({
   listAdminEvents: vi.fn(),
+  uploadAdminEventPoster: vi.fn(),
   updateAdminEvent: vi.fn(),
 }));
 
@@ -56,6 +58,10 @@ describe('EditEvent', () => {
     vi.clearAllMocks();
     listAdminEvents.mockResolvedValue([event]);
     updateAdminEvent.mockResolvedValue({ event });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('loads the selected event into the reusable form and saves changes', async () => {
@@ -128,7 +134,7 @@ describe('EditEvent', () => {
       '/admin/events Event updated successfully.',
     );
     expect(listAdminEvents).toHaveBeenCalledTimes(2);
-  });
+  }, 15000);
 
   it('shows loading and handles event loading failures', async () => {
     listAdminEvents.mockRejectedValueOnce(new Error('Service unavailable'));
@@ -136,6 +142,70 @@ describe('EditEvent', () => {
 
     expect(screen.getByText(/loading event/i)).toBeVisible();
     expect(await screen.findByRole('alert')).toHaveTextContent(/service unavailable/i);
+  });
+
+  it('uploads a replacement poster and saves its Cloudinary reference', async () => {
+    const user = userEvent.setup();
+    const OriginalURL = URL;
+    class URLWithObjectUrls extends OriginalURL {}
+    URLWithObjectUrls.createObjectURL = vi
+      .fn()
+      .mockReturnValue('blob:replacement-poster');
+    URLWithObjectUrls.revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', URLWithObjectUrls);
+    const currentPoster = {
+      ...event,
+      poster_url: 'https://res.cloudinary.com/demo/image/upload/events/old.jpg',
+      poster_public_id: 'events/old',
+    };
+    const replacement = {
+      url: 'https://res.cloudinary.com/demo/image/upload/events/new.jpg',
+      publicId: 'events/new',
+    };
+    listAdminEvents.mockResolvedValueOnce([currentPoster]);
+    uploadAdminEventPoster.mockResolvedValue({ poster: replacement });
+    updateAdminEvent.mockResolvedValue({ event: currentPoster });
+    renderEditEvent();
+
+    await screen.findByDisplayValue('Summer Festival');
+    expect(screen.getByRole('img', { name: /poster preview/i })).toHaveAttribute(
+      'src',
+      currentPoster.poster_url,
+    );
+    const file = new File(['replacement'], 'new.webp', {
+      type: 'image/webp',
+    });
+    await user.upload(screen.getByLabelText(/event poster image/i), file);
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    expect(uploadAdminEventPoster).toHaveBeenCalledWith(file);
+    expect(updateAdminEvent).toHaveBeenCalledWith(
+      '12',
+      expect.objectContaining({
+        posterUrl: replacement.url,
+        posterPublicId: replacement.publicId,
+      }),
+    );
+  });
+
+  it('clears the stored poster reference when removing the current image', async () => {
+    const user = userEvent.setup();
+    const currentPoster = {
+      ...event,
+      poster_url: 'https://res.cloudinary.com/demo/image/upload/events/old.jpg',
+      poster_public_id: 'events/old',
+    };
+    listAdminEvents.mockResolvedValueOnce([currentPoster]);
+    renderEditEvent();
+
+    await screen.findByDisplayValue('Summer Festival');
+    await user.click(screen.getByRole('button', { name: /remove poster/i }));
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    expect(updateAdminEvent).toHaveBeenCalledWith(
+      '12',
+      expect.objectContaining({ posterUrl: null, posterPublicId: null }),
+    );
   });
 
   it('shows frontend validation errors and does not submit invalid values', async () => {

@@ -242,16 +242,6 @@
   outline-offset: 3px;
 }
 
-.admin-sidebar .logout-error {
-  position: static;
-  border: 1px solid #f1c6ce;
-  border-radius: 8px;
-  background: #fff3f5;
-  padding: 8px 10px;
-  color: #a52e45;
-  font-size: 11px;
-}
-
 .admin-main {
   width: calc(100% - 256px);
   min-width: 0;

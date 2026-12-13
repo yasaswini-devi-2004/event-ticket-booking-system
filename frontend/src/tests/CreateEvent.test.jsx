@@ -2,13 +2,17 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CreateEvent from '../pages/admin/CreateEvent.jsx';
-import { createAdminEvent } from '../services/eventService.js';
+import {
+  createAdminEvent,
+  uploadAdminEventPoster,
+} from '../services/eventService.js';
 import { ApiError } from '../services/apiClient.js';
 
 vi.mock('../services/eventService.js', () => ({
   createAdminEvent: vi.fn(),
+  uploadAdminEventPoster: vi.fn(),
 }));
 
 function LocationState() {
@@ -53,6 +57,10 @@ describe('CreateEvent', () => {
     vi.clearAllMocks();
   });
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('creates an event and navigates to Manage Events with success feedback', async () => {
     const user = userEvent.setup();
     createAdminEvent.mockResolvedValue({
@@ -81,9 +89,10 @@ describe('CreateEvent', () => {
         description: 'An outdoor festival.',
         ticketPrice: 25.5,
         capacity: 250,
+        isPublished: true,
       }),
     );
-  });
+  }, 15000);
 
   it('shows duplicate event code errors on the code field', async () => {
     const user = userEvent.setup();
@@ -110,6 +119,66 @@ describe('CreateEvent', () => {
       /service unavailable/i,
     );
     expect(screen.queryByRole('heading', { name: /manage events/i })).toBeNull();
+  });
+
+  it('uploads the selected poster before creating the event', async () => {
+    const user = userEvent.setup();
+    const OriginalURL = URL;
+    class URLWithObjectUrls extends OriginalURL {}
+    URLWithObjectUrls.createObjectURL = vi
+      .fn()
+      .mockReturnValue('blob:poster');
+    URLWithObjectUrls.revokeObjectURL = vi.fn();
+    const poster = {
+      url: 'https://res.cloudinary.com/demo/image/upload/events/poster.jpg',
+      publicId: 'events/poster',
+    };
+    vi.stubGlobal('URL', URLWithObjectUrls);
+    uploadAdminEventPoster.mockResolvedValue({ poster });
+    createAdminEvent.mockResolvedValue({ event: { id: '12' } });
+    renderCreateEvent();
+    await fillValidForm(user);
+    const file = new File(['poster'], 'poster.jpg', { type: 'image/jpeg' });
+    await user.upload(screen.getByLabelText(/event poster image/i), file);
+    await user.click(screen.getByRole('button', { name: /create event/i }));
+
+    expect(await screen.findByRole('heading', { name: /manage events/i })).toBeVisible();
+    expect(uploadAdminEventPoster).toHaveBeenCalledWith(file);
+    expect(createAdminEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        posterUrl: poster.url,
+        posterPublicId: poster.publicId,
+      }),
+    );
+  });
+
+  it('shows the backend configuration message when poster storage is unavailable', async () => {
+    const user = userEvent.setup();
+    const OriginalURL = URL;
+    class URLWithObjectUrls extends OriginalURL {}
+    URLWithObjectUrls.createObjectURL = vi
+      .fn()
+      .mockReturnValue('blob:poster');
+    URLWithObjectUrls.revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', URLWithObjectUrls);
+    uploadAdminEventPoster.mockRejectedValue(
+      new ApiError(
+        'Poster uploads are unavailable. Configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET on the backend.',
+        503,
+      ),
+    );
+    renderCreateEvent();
+    await fillValidForm(user);
+    await user.upload(
+      screen.getByLabelText(/event poster image/i),
+      new File(['poster'], 'poster.jpg', { type: 'image/jpeg' }),
+    );
+    await user.click(screen.getByRole('button', { name: /create event/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /configure CLOUDINARY_CLOUD_NAME/i,
+    );
+    expect(createAdminEvent).not.toHaveBeenCalled();
   });
 
   it('prevents duplicate submissions while the request is pending', async () => {

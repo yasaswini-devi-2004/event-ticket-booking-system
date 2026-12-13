@@ -2,7 +2,6 @@
 import './App.css';
 import {
   BrowserRouter,
-  Link,
   Navigate,
   Route,
   Routes,
@@ -10,13 +9,16 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import LoginForm from './components/LoginForm.jsx';
-import LogoutButton from './components/LogoutButton.jsx';
 import RegistrationForm from './components/RegistrationForm.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import AdminDashboard from './pages/admin/AdminDashboard.jsx';
 import ManageEvents from './pages/admin/ManageEvents.jsx';
 import CreateEvent from './pages/admin/CreateEvent.jsx';
 import EditEvent from './pages/admin/EditEvent.jsx';
+import UserLayout from './pages/user/UserLayout.jsx';
+import UserDashboard from './pages/user/UserDashboard.jsx';
+import MyBookings from './pages/user/MyBookings.jsx';
+import EventDetails from './pages/user/EventDetails.jsx';
 import { AuthProvider } from './context/AuthProvider.jsx';
 import { useAuth } from './context/useAuth.js';
 
@@ -46,37 +48,6 @@ function ProtectedRoute({ children, requiredRole }) {
   }
 
   return children;
-}
-
-function UserDashboard() {
-  return (
-    <main>
-      <Navigation />
-      <h1>User Dashboard</h1>
-    </main>
-  );
-}
-
-function Navigation() {
-  return (
-    <nav aria-label="Primary navigation">
-      <Link to="/dashboard">Dashboard</Link>
-      <LogoutButton />
-    </nav>
-  );
-}
-
-function Dashboard() {
-  const { user } = useAuth();
-
-  if (user.role === 'ADMIN') {
-    return <Navigate to="/admin" replace />;
-  }
-  if (user.role !== 'USER') {
-    return <Navigate to="/login" replace />;
-  }
-
-  return <UserDashboard />;
 }
 
 function RegistrationPage() {
@@ -189,11 +160,16 @@ export function AppRoutes() {
       <Route
         path="/dashboard"
         element={
-          <ProtectedRoute>
-            <Dashboard />
+          <ProtectedRoute requiredRole="USER">
+            <UserLayout />
           </ProtectedRoute>
         }
-      />
+      >
+        <Route element={<UserDashboard />} index />
+        <Route element={<EventDetails />} path="events/:eventId" />
+        <Route element={<MyBookings />} path="bookings" />
+        <Route element={<Navigate replace to="/dashboard" />} path="*" />
+      </Route>
       <Route
         path="/admin"
         element={
