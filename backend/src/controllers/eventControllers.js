@@ -15,6 +15,13 @@ import {
   updateEvent,
 } from "../services/eventService.js";
 import {
+  PosterStorageConfigurationError,
+  PosterValidationError,
+  uploadPoster,
+  validatePosterFile,
+} from "../services/posterStorage.js";
+import { removeUnusedPoster } from "../services/posterReferences.js";
+import {
   isValidId,
   validateAddSeatsInput,
   validateAvailabilityInput,
@@ -22,6 +29,15 @@ import {
 } from "../validators/eventValidation.js";
 
 function handleEventError(res, error) {
+  if (error instanceof PosterStorageConfigurationError) {
+    return res.status(503).json({
+      message:
+        "Poster uploads are unavailable. Configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET on the backend.",
+    });
+  }
+  if (error instanceof PosterValidationError) {
+    return res.status(error.status).json({ message: error.message });
+  }
   if (error instanceof EventNotFoundError) {
     return res.status(404).json({ message: error.message });
   }
@@ -31,9 +47,18 @@ function handleEventError(res, error) {
   if (error instanceof EventDataConflictError) {
     return res.status(400).json({ message: error.message });
   }
-
   console.error("Event request failed:", error);
   return res.status(500).json({ message: "Internal server error" });
+}
+
+export async function uploadEventPoster(req, res) {
+  try {
+    const mimeType = validatePosterFile(req.body, req.get("content-type"));
+    const poster = await uploadPoster(req.body, mimeType);
+    return res.status(201).json({ poster });
+  } catch (error) {
+    return handleEventError(res, error);
+  }
 }
 
 export async function listEvents(_req, res) {
@@ -77,6 +102,12 @@ export async function create(req, res) {
     const event = await createEvent(data);
     return res.status(201).json({ event });
   } catch (serviceError) {
+    if (data.poster_public_id) {
+      await removeUnusedPoster(
+        data.poster_public_id,
+        "clean up an unused event poster",
+      );
+    }
     return handleEventError(res, serviceError);
   }
 }

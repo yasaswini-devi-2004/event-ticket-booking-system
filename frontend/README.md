@@ -15,6 +15,17 @@ CSRF cookie in the `X-CSRF-Token` header for state-changing requests.
 For deployments, configure the backend `FRONTEND_ORIGIN` to the exact frontend
 origin and serve the frontend and API over HTTPS.
 
+## Event synchronization
+
+The admin create form publishes events immediately. Both event lists fetch
+current data when opened, when the tab regains focus, and after event or
+booking changes. Visible tabs also refresh every 60 seconds so changes from
+other browsers become visible; hidden tabs refresh when shown again. Same-origin
+tabs use `BroadcastChannel` when available. Overlapping refreshes are
+coalesced, and an unresponsive listing request times out with a retry option.
+Posters come from the event's stored Cloudinary URL, and seat availability
+comes from the backend's capacity and tickets-sold fields.
+
 ## Styling with Tailwind CSS
 
 Tailwind CSS 4.3.5 is integrated through the official Vite plugin in

@@ -50,7 +50,7 @@ export default async function authMiddleware(req, res, next) {
   try {
     // Load the current role from the database so token claims cannot preserve revoked access.
     result = await pool.query(
-      "SELECT id, email, role FROM users WHERE id = $1 LIMIT 1",
+      "SELECT id, name, email, role FROM users WHERE id = $1 LIMIT 1",
       [userId],
     );
   } catch (error) {
@@ -65,6 +65,7 @@ export default async function authMiddleware(req, res, next) {
 
   req.user = {
     id: user.id,
+    name: user.name,
     email: user.email,
     role: user.role,
   };

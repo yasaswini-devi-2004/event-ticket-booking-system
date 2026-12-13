@@ -99,14 +99,21 @@ describe("JWT authentication middleware", () => {
 
     expect(response.status).toBe(401);
     expect(pool.query).toHaveBeenCalledWith(
-      expect.stringMatching(/SELECT id, email, role FROM users/i),
+      expect.stringMatching(/SELECT id, name, email, role FROM users/i),
       [1],
     );
   });
 
   it("authenticates a valid token and attaches the current user", async () => {
     pool.query.mockResolvedValueOnce({
-      rows: [{ id: 1, email: "test@example.com", role: "USER" }],
+      rows: [
+        {
+          id: 1,
+          name: "Test User",
+          email: "test@example.com",
+          role: "USER",
+        },
+      ],
     });
 
     const response = await request(createApp())
@@ -116,6 +123,7 @@ describe("JWT authentication middleware", () => {
     expect(response.status).toBe(200);
     expect(response.body.user).toEqual({
       id: 1,
+      name: "Test User",
       email: "test@example.com",
       role: "USER",
     });
@@ -123,7 +131,14 @@ describe("JWT authentication middleware", () => {
 
   it("authenticates requests using the HttpOnly access cookie", async () => {
     pool.query.mockResolvedValueOnce({
-      rows: [{ id: 1, email: "test@example.com", role: "USER" }],
+      rows: [
+        {
+          id: 1,
+          name: "Test User",
+          email: "test@example.com",
+          role: "USER",
+        },
+      ],
     });
 
     const response = await request(createApp())
@@ -136,7 +151,14 @@ describe("JWT authentication middleware", () => {
 
   it("serves the current user through the session endpoint", async () => {
     pool.query.mockResolvedValueOnce({
-      rows: [{ id: 1, email: "test@example.com", role: "USER" }],
+      rows: [
+        {
+          id: 1,
+          name: "Test User",
+          email: "test@example.com",
+          role: "USER",
+        },
+      ],
     });
 
     const response = await request(authApp)
@@ -146,6 +168,7 @@ describe("JWT authentication middleware", () => {
     expect(response.status).toBe(200);
     expect(response.body.user).toEqual({
       id: 1,
+      name: "Test User",
       email: "test@example.com",
       role: "USER",
     });
@@ -165,7 +188,14 @@ describe("JWT authentication middleware", () => {
 
   it("uses the current database role instead of the JWT role", async () => {
     pool.query.mockResolvedValueOnce({
-      rows: [{ id: 1, email: "test@example.com", role: "ADMIN" }],
+      rows: [
+        {
+          id: 1,
+          name: "Admin User",
+          email: "test@example.com",
+          role: "ADMIN",
+        },
+      ],
     });
 
     const response = await request(app)

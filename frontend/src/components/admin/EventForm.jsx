@@ -13,6 +13,8 @@ const EVENT_CATEGORIES = [
   'Workshops',
   'Other',
 ];
+const MAX_POSTER_BYTES = 5 * 1024 * 1024;
+const POSTER_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const EMPTY_VALUES = {
   eventCode: '',
@@ -402,7 +404,22 @@ export default function EventForm({
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [posterFile, setPosterFile] = useState(null);
+  const [posterPreview, setPosterPreview] = useState(
+    initialValues.posterUrl ?? initialValues.poster_url ?? '',
+  );
+  const [removeExistingPoster, setRemoveExistingPoster] = useState(false);
   const submitting = useRef(false);
+
+  useEffect(
+    () => () => {
+      if (posterPreview.startsWith('blob:')) {
+        URL.revokeObjectURL(posterPreview);
+      }
+    },
+    [posterPreview],
+  );
+
   const updateField = (name, value) => {
     setValues((current) => ({ ...current, [name]: value }));
     setErrors((current) => {
@@ -420,6 +437,56 @@ export default function EventForm({
     updateField(event.target.name, event.target.value);
   };
 
+  const handlePosterChange = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+
+    if (!POSTER_TYPES.has(file.type)) {
+      setErrors((current) => ({
+        ...current,
+        poster: 'Only JPG, JPEG, PNG, or WebP images are supported.',
+      }));
+      return;
+    }
+    if (file.size > MAX_POSTER_BYTES) {
+      setErrors((current) => ({
+        ...current,
+        poster: 'Poster image must be 5 MB or smaller.',
+      }));
+      return;
+    }
+
+    setPosterFile(file);
+    setPosterPreview(URL.createObjectURL(file));
+    setRemoveExistingPoster(false);
+    setErrors((current) => {
+      if (!current.poster) {
+        return current;
+      }
+      const next = { ...current };
+      delete next.poster;
+      return next;
+    });
+    setSubmitError('');
+  };
+
+  const removePoster = () => {
+    setPosterFile(null);
+    setPosterPreview('');
+    setRemoveExistingPoster(true);
+    setErrors((current) => {
+      if (!current.poster) {
+        return current;
+      }
+      const next = { ...current };
+      delete next.poster;
+      return next;
+    });
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (submitting.current) {
@@ -427,6 +494,9 @@ export default function EventForm({
     }
 
     const validationErrors = validate(values);
+    if (errors.poster) {
+      validationErrors.poster = errors.poster;
+    }
     setErrors(validationErrors);
     setSubmitError('');
     if (Object.keys(validationErrors).length > 0) {
@@ -446,6 +516,12 @@ export default function EventForm({
       ticketPrice: Number(values.ticketPrice),
       capacity: Number(values.capacity),
     };
+    if (posterFile) {
+      payload.posterFile = posterFile;
+    }
+    if (removeExistingPoster) {
+      payload.removePoster = true;
+    }
 
     try {
       await onSubmit(payload);
@@ -483,6 +559,12 @@ export default function EventForm({
       {submitError && (
         <p className="event-form__submit-error" role="alert">
           {submitError}
+        </p>
+      )}
+
+      {isSubmitting && (
+        <p className="event-form__upload-status" role="status">
+          {posterFile ? 'Uploading poster and saving event…' : 'Saving event…'}
         </p>
       )}
 
@@ -565,6 +647,30 @@ export default function EventForm({
             value={values.description}
           />
         </label>
+
+        <div className="event-form__field event-form__field--full">
+          <label htmlFor="event-poster">
+            Event poster image <small>(optional; JPG, JPEG, PNG, or WebP, up to 5 MB)</small>
+          </label>
+          <input
+            accept="image/jpeg,image/png,image/webp"
+            aria-describedby={errors.poster ? 'poster-error' : undefined}
+            aria-invalid={Boolean(errors.poster)}
+            id="event-poster"
+            name="poster"
+            onChange={handlePosterChange}
+            type="file"
+          />
+          {fieldError('poster')}
+          {posterPreview && (
+            <div className="event-form__poster-preview">
+              <img alt="Poster preview" src={posterPreview} />
+              <button onClick={removePoster} type="button">
+                Remove poster
+              </button>
+            </div>
+          )}
+        </div>
 
         <div className="event-form__field">
           <label htmlFor="event-starts-at">Start Date and Time</label>

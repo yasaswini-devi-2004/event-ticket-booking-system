@@ -317,6 +317,47 @@
   line-height: 1.5;
 }
 
+.event-form__upload-status {
+  margin: 0;
+  border: 1px solid #d9c9ee;
+  border-radius: 9px;
+  background: #faf7ff;
+  padding: 10px 12px;
+  color: #61428a;
+  font-size: 12px;
+}
+
+.event-form__poster-preview {
+  display: flex;
+  max-width: 100%;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 5px;
+}
+
+.event-form__poster-preview img {
+  display: block;
+  width: min(100%, 360px);
+  max-height: 220px;
+  border: 1px solid #e6e2ec;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.event-form__poster-preview button {
+  min-height: 36px;
+  border: 1px solid #e6e2ec;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 11px;
+  color: #a52e45;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+}
+
 .event-form__actions {
   display: flex;
   justify-content: flex-end;

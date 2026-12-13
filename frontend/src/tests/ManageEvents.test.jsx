@@ -105,6 +105,72 @@ describe('ManageEvents', () => {
     ).not.toHaveTextContent(/\bdraft\b/i);
   });
 
+  it('refreshes the admin list for changes made in another browser', async () => {
+    vi.useFakeTimers();
+    listAdminEvents
+      .mockResolvedValueOnce(events)
+      .mockResolvedValueOnce([{ ...events[0], capacity: 550, tickets_sold: 130 }]);
+    const view = renderManageEvents();
+    try {
+      await act(async () => {});
+      expect(screen.getByRole('row', { name: /summer sounds/i })).toHaveTextContent('375');
+      await act(async () => { await vi.advanceTimersByTimeAsync(60001); });
+      const updated = screen.getByRole('row', { name: /summer sounds/i });
+      expect(updated).toHaveTextContent('550');
+      expect(updated).toHaveTextContent('420');
+      expect(listAdminEvents).toHaveBeenCalledTimes(2);
+      view.unmount();
+      await act(async () => { await vi.advanceTimersByTimeAsync(60000); });
+      expect(listAdminEvents).toHaveBeenCalledTimes(2);
+    } finally {
+      view.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('coalesces admin refreshes and ignores an outdated response', async () => {
+    vi.useFakeTimers();
+    let resolvePending;
+    listAdminEvents
+      .mockResolvedValueOnce(events)
+      .mockReturnValueOnce(new Promise((resolve) => { resolvePending = resolve; }))
+      .mockResolvedValueOnce([{ ...events[0], capacity: 550 }]);
+    const view = renderManageEvents();
+    try {
+      await act(async () => {});
+      await act(async () => { await vi.advanceTimersByTimeAsync(60001); });
+      fireEvent(window, new Event('event-data-changed'));
+      await act(async () => { await vi.advanceTimersByTimeAsync(120000); });
+      expect(listAdminEvents).toHaveBeenCalledTimes(2);
+      await act(async () => { resolvePending([{ ...events[0], capacity: 510 }]); });
+      expect(screen.getByRole('row', { name: /summer sounds/i })).toHaveTextContent('550');
+      expect(listAdminEvents).toHaveBeenCalledTimes(3);
+    } finally {
+      view.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('recovers the admin list after a polling error', async () => {
+    vi.useFakeTimers();
+    listAdminEvents
+      .mockResolvedValueOnce(events)
+      .mockRejectedValueOnce(new Error('Network unavailable'))
+      .mockResolvedValueOnce(events);
+    const view = renderManageEvents();
+    try {
+      await act(async () => {});
+      await act(async () => { await vi.advanceTimersByTimeAsync(60001); });
+      expect(screen.getByRole('alert')).toHaveTextContent(/network unavailable/i);
+      await act(async () => { await vi.advanceTimersByTimeAsync(60000); });
+      expect(screen.getByRole('row', { name: /summer sounds/i })).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    } finally {
+      view.unmount();
+      vi.useRealTimers();
+    }
+  });
+
   it('offers edit, delete, and add seats actions for each event', async () => {
     renderManageEvents();
 
@@ -211,6 +277,7 @@ describe('ManageEvents', () => {
     expect(addAdminEventSeats).toHaveBeenCalledOnce();
     expect(addAdminEventSeats).toHaveBeenCalledWith('12', 50);
 
+    fireEvent(window, new Event('event-data-changed'));
     resolveAddSeats({ event: updatedEvent });
 
     const successToast = await screen.findByText(
@@ -221,6 +288,25 @@ describe('ManageEvents', () => {
     expect(
       await screen.findByRole('row', { name: /summer sounds/i }),
     ).toHaveTextContent('550');
+    expect(listAdminEvents).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the returned seat availability while the refreshed list is loading', async () => {
+    const user = userEvent.setup();
+    const updatedEvent = { ...events[0], capacity: 550 };
+    listAdminEvents
+      .mockResolvedValueOnce(events)
+      .mockReturnValueOnce(new Promise(() => {}));
+    addAdminEventSeats.mockResolvedValueOnce({ event: updatedEvent });
+    renderManageEvents();
+    const eventRow = await screen.findByRole('row', { name: /summer sounds/i });
+
+    await user.click(within(eventRow).getByRole('button', { name: /add seats to summer sounds/i }));
+    const dialog = screen.getByRole('dialog', { name: /add seats to summer sounds/i });
+    await user.type(within(dialog).getByRole('spinbutton', { name: /additional seats/i }), '50');
+    await user.click(within(dialog).getByRole('button', { name: /^add seats$/i }));
+
+    expect(await screen.findByRole('row', { name: /summer sounds/i })).toHaveTextContent('550');
     expect(listAdminEvents).toHaveBeenCalledTimes(2);
   });
 

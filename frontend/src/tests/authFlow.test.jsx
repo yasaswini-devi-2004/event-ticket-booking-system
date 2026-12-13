@@ -171,7 +171,7 @@ describe('frontend authentication flow', () => {
       jsonResponse({
         user: {
           id: 2,
-          name: 'User',
+          name: 'Ada Lovelace',
           email: 'user@example.com',
           role: 'USER',
         },
@@ -181,6 +181,12 @@ describe('frontend authentication flow', () => {
 
     expect(
       await screen.findByRole('heading', { name: /user dashboard/i }),
+    ).toBeInTheDocument();
+    const userNavigation = screen.getByRole('navigation', {
+      name: /user navigation/i,
+    });
+    expect(
+      within(userNavigation).getByText('Ada Lovelace'),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /admin/i }),
@@ -193,7 +199,7 @@ describe('frontend authentication flow', () => {
         user: {
           id: 2,
           name: 'Ada Lovelace',
-          email: 'ada@example.com',
+          email: 'user@example.com',
           role: 'USER',
         },
       }),
@@ -206,6 +212,36 @@ describe('frontend authentication flow', () => {
     expect(
       screen.getByRole('navigation', { name: /user navigation/i }),
     ).toBeInTheDocument();
+  });
+
+  it('redirects an unauthenticated visitor from a user route to login', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse({ message: 'Unauthorized' }, 401),
+    );
+    renderAt('/dashboard/bookings');
+
+    expect(await screen.findByRole('form', { name: /login/i })).toBeVisible();
+  });
+
+  it('redirects ADMIN away from user-only dashboard routes', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        user: {
+          id: 1,
+          name: 'Admin',
+          email: 'admin@example.com',
+          role: 'ADMIN',
+        },
+      }),
+    );
+    renderAt('/dashboard/bookings');
+
+    expect(
+      await screen.findByRole('heading', { name: /admin dashboard/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('navigation', { name: /user navigation/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('redirects USER away from admin routes and hides admin navigation', async () => {

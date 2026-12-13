@@ -13,6 +13,8 @@ const EVENT_FIELDS = new Set([
   "capacity",
   "isPublished",
   "isAvailable",
+  "posterUrl",
+  "posterPublicId",
 ]);
 const EVENT_CATEGORIES = [
   "Music",
@@ -35,6 +37,52 @@ function parseDate(value, field) {
   }
 
   return { value: new Date(value).toISOString() };
+}
+
+function validatePosterReference(url, publicId) {
+  if (url === null && publicId === null) {
+    return { data: { poster_url: null, poster_public_id: null }, error: null };
+  }
+  if (
+    typeof url !== "string" ||
+    typeof publicId !== "string" ||
+    !/^events\/[A-Za-z0-9_-]+$/.test(publicId)
+  ) {
+    return {
+      data: null,
+      error: "posterUrl and posterPublicId must identify an uploaded event poster",
+    };
+  }
+
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    return { data: null, error: "posterUrl must be a valid Cloudinary URL" };
+  }
+
+  const expectedPath = `/${cloudName}/image/upload/`;
+  const publicIdPattern = new RegExp(
+    `(?:v\\d+/)?${publicId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.(?:jpg|jpeg|png|webp)$`,
+  );
+  if (
+    !cloudName ||
+    parsedUrl.protocol !== "https:" ||
+    parsedUrl.hostname !== "res.cloudinary.com" ||
+    !parsedUrl.pathname.includes(expectedPath) ||
+    !publicIdPattern.test(parsedUrl.pathname.split("/").slice(-2).join("/"))
+  ) {
+    return {
+      data: null,
+      error: "posterUrl must reference the uploaded Cloudinary event poster",
+    };
+  }
+
+  return {
+    data: { poster_url: url, poster_public_id: publicId },
+    error: null,
+  };
 }
 
 export function isValidId(value) {
@@ -159,6 +207,27 @@ export function validateEventInput(body, { partial = false } = {}) {
     new Date(data.starts_at) >= new Date(data.ends_at)
   ) {
     return { data: null, error: "endsAt must be after startsAt" };
+  }
+
+  if (body.posterUrl !== undefined || body.posterPublicId !== undefined) {
+    if (
+      body.posterUrl === undefined ||
+      body.posterPublicId === undefined
+    ) {
+      return {
+        data: null,
+        error: "posterUrl and posterPublicId must be provided together",
+      };
+    }
+
+    const poster = validatePosterReference(
+      body.posterUrl,
+      body.posterPublicId,
+    );
+    if (poster.error) {
+      return { data: null, error: poster.error };
+    }
+    Object.assign(data, poster.data);
   }
 
   if (body.ticketPrice !== undefined) {

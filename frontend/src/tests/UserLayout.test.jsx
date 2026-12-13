@@ -50,7 +50,7 @@ describe('UserLayout', () => {
     useAuth.mockReturnValue({ user: userProfile, logout });
   });
 
-  it('shows the signed-in user and user-only navigation destinations', () => {
+  it('shows the signed-in user and user navigation destinations', () => {
     renderUserLayout();
 
     const navigation = screen.getByRole('navigation', {
@@ -58,7 +58,7 @@ describe('UserLayout', () => {
     });
     expect(within(navigation).getByText('Ada Lovelace')).toBeInTheDocument();
     expect(
-      within(navigation).getByRole('link', { name: /home.*browse events/i }),
+      within(navigation).getByRole('link', { name: /browse events/i }),
     ).toHaveAttribute('href', '/dashboard');
     expect(
       within(navigation).getByRole('link', { name: /my bookings/i }),
@@ -67,17 +67,29 @@ describe('UserLayout', () => {
       within(navigation).getByRole('button', { name: /log out/i }),
     ).toBeInTheDocument();
     expect(
-      within(navigation).getByRole('link', { name: /home.*browse events/i }),
+      within(navigation).getByRole('link', { name: /browse events/i }),
     ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('renders without crashing when the restored session has no name', () => {
+    useAuth.mockReturnValue({
+      user: {
+        id: 2,
+        email: 'ada@example.com',
+        role: 'USER',
+      },
+      logout,
+    });
+    renderUserLayout();
+
+    expect(screen.getByText('ada@example.com')).toBeInTheDocument();
   });
 
   it('navigates to My Bookings and marks it as the active destination', async () => {
     const user = userEvent.setup();
     renderUserLayout();
 
-    await user.click(
-      screen.getByRole('link', { name: /my bookings/i }),
-    );
+    await user.click(screen.getByRole('link', { name: /my bookings/i }));
 
     expect(
       screen.getByRole('heading', { name: /my bookings/i }),

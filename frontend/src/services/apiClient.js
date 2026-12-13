@@ -39,7 +39,8 @@ export async function apiRequest(path, options = {}) {
   if (options.body !== undefined) {
     const isFormData =
       typeof FormData !== 'undefined' && options.body instanceof FormData;
-    if (isFormData || typeof options.body === 'string') {
+    const isBlob = typeof Blob !== 'undefined' && options.body instanceof Blob;
+    if (isFormData || isBlob || typeof options.body === 'string') {
       requestOptions.body = options.body;
     } else {
       headers.set('Content-Type', 'application/json');
