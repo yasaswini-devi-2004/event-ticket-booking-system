@@ -27,9 +27,10 @@ confirmed directly without a payment gateway.
    local environment. This value is public; do not put secrets in frontend
    environment variables.
 
-Default Vercel and Render origins are cross-site and may not support the
-existing cookie/CSRF configuration without a reviewed proxy or deployment
-configuration. See the backend documentation before deploying.
+The Vercel configuration proxies `/api` to Render so authentication and CSRF
+cookies remain same-origin. Remove `VITE_API_BASE_URL` from Vercel environment
+variables and redeploy to use that proxy. See
+[frontend/README.md](frontend/README.md) for deployment details.
 
 ## Tests
 

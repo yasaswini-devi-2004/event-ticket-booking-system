@@ -133,5 +133,6 @@ readable by the frontend and must be echoed in `X-CSRF-Token` for
 cookie-authenticated state-changing requests. Configure `FRONTEND_ORIGIN` to
 the exact browser origin when it is not `http://localhost:5173`. Default Vercel
 and Render domains are cross-site; `SameSite=Lax` cookies and the readable CSRF
-cookie may not work across those domains. Use a tested same-origin API proxy or
-another explicitly reviewed cookie and CSRF configuration before deployment.
+cookie may not work across those domains. The Vercel configuration proxies
+API requests through the frontend origin; deploy that configuration and verify
+login and CSRF-protected requests after deployment.

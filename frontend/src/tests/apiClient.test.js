@@ -5,7 +5,47 @@ import { apiRequest } from "../services/apiClient.js";
 describe("apiRequest", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     document.cookie = 'csrf_token=; Max-Age=0; path=/';
+  });
+
+  it("uses the same-origin API in production when no API URL is configured", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("VITE_API_BASE_URL", undefined);
+    vi.resetModules();
+    const { apiRequest: productionRequest } = await import("../services/apiClient.js");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true, status: 200, json: vi.fn().mockResolvedValue({}),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await productionRequest("/api/auth/me");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/auth/me");
+  });
+
+  it("uses localhost by default during development", async () => {
+    vi.stubEnv("DEV", true);
+    vi.stubEnv("VITE_API_BASE_URL", undefined);
+    vi.resetModules();
+    const { apiRequest: developmentRequest } = await import("../services/apiClient.js");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true, status: 200, json: vi.fn().mockResolvedValue({}),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await developmentRequest("/api/auth/me");
+    expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:3000/api/auth/me");
+  });
+
+  it("uses an explicitly configured API URL", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: configuredRequest } = await import("../services/apiClient.js");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true, status: 200, json: vi.fn().mockResolvedValue({}),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await configuredRequest("/api/auth/me");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.test/api/auth/me");
   });
 
   it("sends poster bytes with their image content type", async () => {
